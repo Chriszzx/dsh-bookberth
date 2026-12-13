@@ -13,7 +13,12 @@ import { createLinkRoutes } from './host/link-routes.js'
 import { createBookkeepingRoutes, createRouteHandler } from './host/routes.js'
 import { createStore } from './host/store.js'
 import { createTtsRoutes, createTtsSecrets } from './host/tts-routes.js'
-import { ShelfSidebarSnapshotController, sidebarSnapshotProjection, createSidebarSnapshotCommand } from './sidebar.js'
+import {
+  ShelfSidebarSnapshotController,
+  SIDEBAR_SNAPSHOT_KEY,
+  createSidebarSnapshotCommand,
+  sidebarSnapshotProjection,
+} from './sidebar.js'
 import { createTagStore } from './tags.js'
 import { createTtsService } from './tts.js'
 
@@ -73,8 +78,32 @@ export function apply(ctx, options = {}) {
   // The Host composition injects both services. Tests that mount only the HTTP
   // shelf pass a minimal context, so keep the sidebar capability optional there.
   if (ctx.sessionProjections && ctx.commands) {
-    const sidebarSnapshots = new ShelfSidebarSnapshotController(ctx.sessionProjections, rootDir)
-    ctx.effect(() => ctx.sessionProjections.register(sidebarSnapshotProjection), 'bookshelf: sidebar snapshot projection')
+    // DSH 0.3.0 returns an effect-owned registration that is also awaitable for
+    // a retained ProjectionHandle; reading through that handle replaces the
+    // deprecated registry-level `stateOf`. DSH 0.2.x returns only a disposer and
+    // keeps serving registry reads, so the reader falls back to the registry.
+    let projectionHandle = null
+    const readSidebarSnapshot = (session) => {
+      if (projectionHandle !== null && typeof projectionHandle.stateOf === 'function') {
+        return projectionHandle.stateOf(session)
+      }
+      return ctx.sessionProjections.stateOf(session, SIDEBAR_SNAPSHOT_KEY)
+    }
+    const sidebarSnapshots = new ShelfSidebarSnapshotController(readSidebarSnapshot, rootDir)
+    ctx.effect(() => {
+      const registration = ctx.sessionProjections.register(sidebarSnapshotProjection)
+      if (registration && typeof registration.then === 'function') {
+        Promise.resolve(registration).then((handle) => {
+          if (handle && typeof handle.stateOf === 'function') projectionHandle = handle
+        }).catch((error) => {
+          ctx.logger.warn(error instanceof Error ? error : new Error(String(error)))
+        })
+      }
+      return () => {
+        projectionHandle = null
+        return typeof registration === 'function' ? registration() : undefined
+      }
+    }, 'bookshelf: sidebar snapshot projection')
     ctx.effect(() => ctx.commands.register(createSidebarSnapshotCommand(sidebarSnapshots)), 'bookshelf: sidebar snapshot command')
   }
   ctx.effect(

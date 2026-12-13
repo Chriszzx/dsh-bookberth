@@ -1,6 +1,6 @@
 {
   "name": "dsh-bookshelf",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "A local PDF and EPUB bookshelf for the DSH Web GUI with built-in readers and a shelf-owned Books sidebar.",
   "type": "module",
   "icon": "icon.svg",
@@ -27,7 +27,7 @@
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.0-rc.2 <0.3.0"
+    "dsh": ">=0.2.0-rc.2 <0.4.0-0"
   },
   "packageManager": "pnpm@11.28.5",
   "scripts": {

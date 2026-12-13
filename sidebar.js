@@ -344,13 +344,24 @@ async function writePageFile(cwd, snapshot, sourceInfo = {}) {
 }
 
 export class ShelfSidebarSnapshotController {
+  /**
+   * @param projections - `ctx.sessionProjections` on DSH 0.2.x, or a reader
+   *   function closing over a retained 0.3.0 ProjectionHandle.
+   * @param rootDir - bookshelf root used by the default source.
+   * @param source - optional page-source verifier.
+   */
   constructor(projections, rootDir, source = new ShelfSidebarSource(rootDir)) {
     this.projections = projections;
+    this.readState = typeof projections === 'function' ? projections : null;
     this.source = source;
     this.busy = new WeakSet();
   }
   state(session) {
-    const state = this.projections.stateOf(session, SIDEBAR_SNAPSHOT_KEY);
+    // DSH 0.3.0 deprecates registry-level reads in favor of the retained
+    // handle; the registry form stays for DSH 0.2.x and focused unit tests.
+    const state = this.readState !== null
+      ? this.readState(session)
+      : this.projections.stateOf(session, SIDEBAR_SNAPSHOT_KEY);
     if (!state) throw new SidebarSnapshotError('CAPABILITY_UNAVAILABLE', 'The bookshelf page-snapshot projection is unavailable.');
     return state;
   }

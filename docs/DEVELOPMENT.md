@@ -22,6 +22,17 @@ node scripts/run-checks.mjs all
 
 每个套件的输出都会加上 `[套件名]` 前缀，并实时写入 `.local/browser/` 中本次运行的日志。日志开头记录平台、Node 和 Chrome 版本，结束时列出日志路径和各套件耗时。本地最后一次完整运行的日志也可从 `.local/browser-run.log` 读取。项目目录不可写时，日志会写入系统临时目录。CI 将日志写入 runner 临时目录，失败时打印末尾 100 行、标注出错的文件与行，并上传该组的日志。
 
+## DSH 兼容性
+
+`engines.dsh` 声明 `>=0.2.0-rc.2 <0.4.0-0`，同一份构建同时支持 0.2.x 与 0.3.x 两条线。0.3.x 与 0.2.x 的差异及对应处理：
+
+- 客户端插件运行在 React 19（0.2.x 是 React 18）。插件从浏览器模块表取 React，不使用 React 19 移除的 API，所以 `client.js` 无需分叉；改客户端后两条线都需刷新页面验证。
+- WebServer 路由默认 `auth: 'required'`，并在调用处理器前完成准入，把已准入的 Peer 作为第三个参数传入。`host/routes.js` 优先使用该 Peer，只有旧载体才回退到 `connection.admit(request)`。
+- `ctx.sessionProjections.register` 返回一个既可作为清理函数、又可等待的注册；读取应使用它解析出的 `ProjectionHandle.stateOf(session)`，注册级 `stateOf(session, key)` 在 0.3.x 已弃用。`index.js` 自行取 handle，controller 在 handle 未就绪或旧版本上回退到注册表读取。
+- DSH 0.3.x 要求 Node `>=24.22.3`；插件自身的测试仍可在 Node 22 上运行。
+
+在 DSH 0.3.x 做真实加载验收时，除自动化测试外，用 `cordis_inspect` 确认 `main` 与 `sidebar.panellist` 槽位存在 `bookshelf` occupant、`include:ui-bookshelf` 行处于 active，再打开书架和样书验证导入、阅读与标注。
+
 ## 验收
 
 - 每次改动先跑相关测试。发布候选执行完整检查，覆盖语法、单元、接口和浏览器回归。远端 CI 验证 Windows、macOS 与 Node 22、24。

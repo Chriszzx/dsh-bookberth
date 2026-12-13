@@ -46,3 +46,38 @@ test('bookshelf admits the DSH operator before dispatch, including asset and pre
   assert.equal((await send('POST', '/bookshelf/api/books', { peer: {} })).status, 201)
   assert.equal(calls, 2)
 })
+
+test('an already-admitted DSH 0.3.0 Peer dispatches without a second admission', async () => {
+  let admittances = 0
+  let calls = 0
+  const handler = createRouteHandler({
+    connection: {
+      admit() {
+        admittances += 1
+        return { rejection: 401 }
+      },
+    },
+    http: { baseHeaders: () => ({}) },
+    routes: [exactRoute(['/bookshelf/api/books'], {
+      GET(_req, res) { calls += 1; res.writeHead(200); res.end() },
+    })],
+  })
+  const response = () => ({
+    status: 0,
+    ended: false,
+    writeHead(status) { this.status = status },
+    end() { this.ended = true },
+  })
+  const owner = { principal: { kind: 'owner' } }
+  const first = response()
+  await handler({ method: 'GET', url: '/bookshelf/api/books' }, first, owner)
+  assert.equal(first.status, 200)
+  assert.equal(first.ended, true)
+  assert.equal(calls, 1)
+  assert.equal(admittances, 0, 'the 0.3.0 carrier already admitted this request')
+
+  const guest = response()
+  await handler({ method: 'GET', url: '/bookshelf/api/books' }, guest, { principal: { kind: 'guest' } })
+  assert.equal(guest.status, 403)
+  assert.equal(calls, 1, 'a refused Peer must not reach the route table')
+})

@@ -106,10 +106,15 @@ export function createBookkeepingRoutes({ http, store } = {}) {
  * the browser expects.
  */
 export function createRouteHandler({ http, routes, logger, connection } = {}) {
-  return async function handler(request, response) {
+  // DSH 0.3.0 admits HTTP routes itself and passes the admitted Peer to the
+  // handler; older carriers hand custom routes over directly and expect the
+  // plugin to admit them. Accept both shapes without double-admitting on 0.3.0.
+  return async function handler(request, response, admittedPeer) {
     // Legacy DSH carriers dispatch custom routes directly. Check admission
     // before parsing request bodies, serving assets or answering preflights.
-    const admission = connection.admit(request)
+    const admission = admittedPeer !== undefined && admittedPeer !== null
+      ? { peer: admittedPeer }
+      : connection.admit(request)
     // Older releases only return the operator Peer and omit its principal.
     const principal = admission.peer?.principal
     if ('rejection' in admission || !admission.peer || (principal !== undefined && principal.kind !== 'owner')) {

@@ -2,6 +2,15 @@
 
 ## Unreleased / 未发布
 
+## [0.7.1](https://github.com/Chriszzx/dsh-bookshelf/releases/tag/v0.7.1) · 2026-12-13
+
+- 正式支持 DSH 0.3.x：声明的 DSH 范围扩到 `>=0.2.0-rc.2 <0.4.0-0`，同一份构建同时兼容 0.2.x 与 0.3.x。已在 DSH 0.3.0-rc.1 上确认 Host 行和书架面板正常加载。\
+  Support DSH 0.3.x: the declared range now reaches `>=0.2.0-rc.2 <0.4.0-0`, so one build serves both the 0.2.x and 0.3.x lines. Verified on DSH 0.3.0-rc.1 that the Host row and the shelf panel load.
+- HTTP 路由优先使用 DSH 0.3.0 传入的已准入 Peer，不再二次准入；0.2.x 仍回退到 `connection.admit`。\
+  HTTP routes use the admitted Peer DSH 0.3.0 passes to handlers instead of admitting twice; 0.2.x still falls back to `connection.admit`.
+- 侧栏页面快照改走 0.3.0 的 `ProjectionHandle` 读取；注册级 `stateOf` 在 0.3.0 已弃用，旧版本仍使用它。客户端插件在 0.3.x 的 React 19 模块表下继续工作（未使用 React 19 移除的 API）。\
+  The sidebar page snapshot reads through the 0.3.0 `ProjectionHandle`; registry-level `stateOf` is deprecated there but still used on older releases. The browser half keeps working on the 0.3.x React 19 module table (no removed React 19 APIs are used).
+
 ## [0.7.0](https://github.com/Chriszzx/dsh-bookshelf/releases/tag/v0.7.0) · 2026-12-01
 
 - 阅读器的 Esc 与返回按钮都会先保存书签、标注和进度。保存失败可以在原页重试，在最后一页退出会询问是否标记读完。\

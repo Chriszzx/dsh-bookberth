@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { sourceRevision } from '../source-revision.js'
 import {
   createSidebarSnapshotCommand, parseSidebarSnapshot, sidebarSnapshotProjection as projection,
-  ShelfSidebarSnapshotController, SIDEBAR_MARKER,
+  ShelfSidebarSnapshotController, SIDEBAR_MARKER, SIDEBAR_SNAPSHOT_KEY,
 } from '../sidebar.js'
 
 const bookId = 'acb7e520-cd57-4356-a96e-85e7b5dd08e8'
@@ -144,4 +144,27 @@ test('the real registered source provides the original and shelf addresses', asy
   const content = await readFile(join(root, '.dsh-bookshelf', `${value.snapshotId}.md`), 'utf8')
   assert.match(content, new RegExp(`Original book file: ${source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
   assert.ok(content.includes(`Shelf file: ${shelfFile}`), 'page file records the native shelf path')
+})
+
+test('the controller reads a retained 0.3.0 projection handle through a reader function', () => {
+  const session = { header: { cwd: '/workspace' } }
+  const state = projection.init()
+  let reads = 0
+  const controller = new ShelfSidebarSnapshotController((caller) => {
+    assert.equal(caller, session)
+    reads += 1
+    return state
+  }, undefined)
+  assert.equal(controller.state(session), state)
+  assert.equal(reads, 1, 'the handle reader is preferred')
+
+  // DSH 0.2.x passes the registry object; it must keep reading by key.
+  const legacy = new ShelfSidebarSnapshotController({
+    stateOf(caller, key) {
+      assert.equal(caller, session)
+      assert.equal(key, SIDEBAR_SNAPSHOT_KEY)
+      return state
+    },
+  }, undefined)
+  assert.equal(legacy.state(session), state)
 })

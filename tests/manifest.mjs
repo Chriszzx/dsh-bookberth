@@ -16,7 +16,18 @@ test('package declares a public, installable DSH bundle', async () => {
   assert.equal(manifest.dsh.manifestVersion, 1)
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
   assert.deepEqual(manifest.dsh.bundle.platforms, manifest.os)
+  // DSH 0.3.x must stay inside the declared range while 0.2.x keeps working;
+  // the upper bound also excludes the 0.4.0 prerelease line.
   assert.match(manifest.engines.dsh, /0\.2\.0-rc\.2/)
+  assert.match(manifest.engines.dsh, /<0\.4\.0-0/)
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
+
+  // Release process: the newest CHANGELOG section and package.json version move
+  // together, so a version bump cannot land without its release notes.
+  const changelog = await readFile(new URL('CHANGELOG.md', root), 'utf8')
+  const released = /^## \[(\d+\.\d+\.\d+)\]/m.exec(changelog)
+  assert.ok(released, 'CHANGELOG.md must carry a released version section')
+  assert.equal(released[1], manifest.version, 'package.json version must match the newest CHANGELOG section')
 
   const patch = await readFile(new URL('cordis.patch.yml', root), 'utf8')
   assert.match(patch, /name: 'dsh-bookshelf'/)
@@ -91,4 +102,22 @@ test('the plugin detail page is one self-contained image per locale', async () =
     // The Chinese detail page must not point at an English-only illustration.
     if (locale === 'zh') assert.match(svg, /[\u4e00-\u9fff]/, `${image[2]} must carry Chinese labels`)
   }
+})
+
+// DSH 0.3.x provides React 19 through the browser module table. The plugin takes
+// React from there, so an API React 19 removed would break the whole client half
+// at runtime while every other check stayed green.
+test('the browser half avoids APIs removed by React 19', async () => {
+  const client = await readFile(new URL('client.js', root), 'utf8')
+  for (const removed of [
+    'ReactDOM.render(',
+    'findDOMNode',
+    'unmountComponentAtNode(',
+    'react-dom/test-utils',
+    'createFactory(',
+  ]) {
+    assert.equal(client.includes(removed), false, `client.js must not use ${removed}: React 19 removes it`)
+  }
+  assert.equal(/\.defaultProps\s*=/.test(client), false, 'client.js must not assign defaultProps to a function component')
+  assert.equal(/\.propTypes\s*=/.test(client), false, 'client.js must not assign propTypes to a function component')
 })
