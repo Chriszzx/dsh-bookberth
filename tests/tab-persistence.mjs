@@ -216,7 +216,8 @@ try {
     document.querySelectorAll('.bs-aside-tab')[1].click()
     await until(()=>document.querySelector('.bs-reading-label')?.textContent==='Legacy bookmark')
   })()`)
-  const epub = await evaluate(`(async()=>{await until(()=>labels());await until(()=>{const label=labels();const current=Number(/current=(\\d+)/.exec(label)?.[1]);const total=Number(/total=(\\d+)/.exec(label)?.[1]);return Number.isFinite(current)&&Number.isFinite(total)&&Math.abs(current-(1+.4*(total-1)))<=2},{message:'legacy 40% position is restored'});const before=labels();await roundTrip();check(labels()===before,'EPUB page changed: '+before+' -> '+labels());click('nextPage');const turned=labels();await roundTrip();check(labels()===turned,'EPUB immediate switch lost page');return {before,after:labels()}})()`)
+  // The temporary chapter label can already match 40%. Compare whole-book labels across remounts.
+  const epub = await evaluate(`(async()=>{await until(()=>{const label=labels();if(!/^page(Range)?Of[(]/.test(label))return false;const current=Number(/current=(\\d+)/.exec(label)?.[1]);const total=Number(/total=(\\d+)/.exec(label)?.[1]);return Number.isFinite(current)&&Number.isFinite(total)&&Math.abs(current-(1+.4*(total-1)))<=2},{message:'legacy 40% position is restored'});const before=labels();await roundTrip();check(labels()===before,'EPUB page changed: '+before+' -> '+labels());click('nextPage');const turned=labels();await roundTrip();check(labels()===turned,'EPUB immediate switch lost page');return {before,after:labels()}})()`)
   const migrated = (await (await fetch(`${origin}/bookshelf/api/books/${epubId}/state`)).json()).state
   assert.equal(migrated.settings.pageMode, 'paged')
   assert.equal(migrated.bookmarks[0].id, 'legacy')
