@@ -10,6 +10,7 @@ import { browserLaunchArgs, findBrowser } from './helpers/browser-env.mjs'
 
 const base = '0b02e541de5fb4707d67c489ede5b80122b37a33'
 const legacyRepo = 'github:Chriszzx/dsh-bookshelf'
+const candidateRepo = 'github:Chriszzx/dsh-bookberth'
 const old = 'dsh-bookshelf'
 const next = 'dsh-bookberth'
 const lane = process.env.BOOKSHELF_INSTALL_SOURCE
@@ -31,7 +32,7 @@ function run(...args) {
 const plugin = (...args) => run('plugin', '--profile', 'web', ...args)
 
 async function specifiers() {
-  if (lane === 'github') return [`${legacyRepo}#v0.7.1`, `${legacyRepo}#${base}`]
+  if (lane === 'github') return [`${legacyRepo}#v0.7.1`, `${candidateRepo}#${base}`]
   const legacyFile = `${old}-0.7.1.tgz`
   const endpoint = 'https://github.com/Chriszzx/dsh-bookshelf/releases/download/v0.7.1/'
   const [response, sidecar] = await Promise.all([fetch(endpoint + legacyFile), fetch(endpoint + legacyFile + '.sha256')])

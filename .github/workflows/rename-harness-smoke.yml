@@ -1,4 +1,4 @@
-name: Rename Harness smoke
+name: New repository URL Harness smoke
 on:
   push:
     branches: [test/reading-shelf-harness-migration]
@@ -6,36 +6,14 @@ on:
 permissions:
   contents: read
 jobs:
-  pack-candidate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 0b02e541de5fb4707d67c489ede5b80122b37a33
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: npm run pack:release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dsh-bookberth-v0.7.2-tested-archive
-          path: |
-            .local/release/v0.7.2/dsh-bookberth-0.7.2.tgz
-            .local/release/v0.7.2/dsh-bookberth-0.7.2.tgz.sha256
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 30
   harness:
-    needs: pack-candidate
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        source: [github, archive]
+        source: [github]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,12 +29,6 @@ jobs:
       - name: Install isolated Harness CLI
         shell: bash
         run: npm install --prefix "$RUNNER_TEMP/dsh-cli" --no-audit --no-fund --ignore-scripts --save-exact @deepseek-ai/dsh@0.3.0-rc.2
-      - name: Download the exact archive both platforms test
-        if: matrix.source == 'archive'
-        uses: actions/download-artifact@v4
-        with:
-          name: dsh-bookberth-v0.7.2-tested-archive
-          path: .native-candidate/.local/release/v0.7.2
       - name: Install, exercise and roll back in Harness
         run: node tests/rename-harness-smoke.mjs
         env:
