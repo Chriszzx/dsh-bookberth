@@ -8,10 +8,10 @@ const root = new URL('../', import.meta.url)
 
 test('package declares a public, installable DSH bundle', async () => {
   const manifest = JSON.parse(await readFile(new URL('package.json', root), 'utf8'))
-  assert.equal(manifest.name, 'dsh-reading-shelf')
+  assert.equal(manifest.name, 'dsh-bookberth')
   assert.equal(manifest.private, undefined)
   assert.equal(manifest.license, 'MIT')
-  assert.match(manifest.repository.url, /github\.com\/Chriszzx\/dsh-reading-shelf/)
+  assert.match(manifest.repository.url, /github\.com\/Chriszzx\/dsh-bookberth/)
   assert.ok(Array.isArray(manifest.keywords) && manifest.keywords.includes('dsh-plugin'))
   assert.equal(manifest.dsh.manifestVersion, 1)
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')

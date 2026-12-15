@@ -1,5 +1,5 @@
 {
-  "name": "dsh-reading-shelf",
+  "name": "dsh-bookberth",
   "version": "0.7.2",
   "description": "A local PDF and EPUB bookshelf for the DSH Web GUI with built-in readers and a shelf-owned Books sidebar.",
   "type": "module",
@@ -8,11 +8,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Chriszzx/dsh-reading-shelf.git"
+    "url": "git+https://github.com/Chriszzx/dsh-bookberth.git"
   },
-  "homepage": "https://github.com/Chriszzx/dsh-reading-shelf#readme",
+  "homepage": "https://github.com/Chriszzx/dsh-bookberth#readme",
   "bugs": {
-    "url": "https://github.com/Chriszzx/dsh-reading-shelf/issues"
+    "url": "https://github.com/Chriszzx/dsh-bookberth/issues"
   },
   "keywords": [
     "deepseek",
