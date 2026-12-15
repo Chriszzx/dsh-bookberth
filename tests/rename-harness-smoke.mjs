@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { browserLaunchArgs, findBrowser } from './helpers/browser-env.mjs'
 
-const base = 'a8ee6204923c59594b09cf3f7e97b1b396b4e495'
+const base = 'd73bf5b1240bd3a04ba57ceee29193527606325f'
 const legacyRepo = 'github:Chriszzx/dsh-bookshelf'
 const old = 'dsh-bookshelf'
 const next = 'dsh-reading-shelf'
@@ -41,7 +41,7 @@ async function specifiers() {
   assert.equal(createHash('sha256').update(contents).digest('hex'), expected)
   const archive = join(root, legacyFile)
   await writeFile(archive, contents)
-  const candidate = resolve('.local/release/v0.7.2/dsh-reading-shelf-0.7.2.tgz')
+  const candidate = resolve('.native-candidate/.local/release/v0.7.2/dsh-reading-shelf-0.7.2.tgz')
   assert.equal(createHash('sha256').update(await readFile(candidate)).digest('hex'),
     (await readFile(candidate + '.sha256', 'utf8')).trim().split(/\s+/)[0])
   return [archive, candidate]

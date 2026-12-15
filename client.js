@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-bookshelf',
+  id: 'dsh-reading-shelf',
   factory(require) {
     // ===== [prelude] =====
     // Plugin identity, storage keys and the constants every later section

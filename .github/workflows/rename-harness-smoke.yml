@@ -29,7 +29,15 @@ jobs:
       - name: Install isolated Harness CLI
         shell: bash
         run: npm install --prefix "$RUNNER_TEMP/dsh-cli" --no-audit --no-fund --ignore-scripts --save-exact @deepseek-ai/dsh@0.3.0-rc.2
+      - name: Check out the exact candidate for packing
+        if: matrix.source == 'archive'
+        uses: actions/checkout@v4
+        with:
+          ref: d73bf5b1240bd3a04ba57ceee29193527606325f
+          path: .native-candidate
+          persist-credentials: false
       - name: Pack candidate on the archive lane
+        working-directory: .native-candidate
         if: matrix.source == 'archive'
         run: npm run pack:release
       - name: Install, exercise and roll back in Harness
