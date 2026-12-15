@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-reading-shelf',
+  id: 'dsh-bookberth',
   factory(require) {
     // ===== [prelude] =====
     // Plugin identity, storage keys and the constants every later section
@@ -10496,7 +10496,7 @@ sup,sub{line-height:0}
     // `<package name>#<row id>`, matching package.json and cordis.patch.yml. A
     // rename on either side silently removes the Configure control, so both names
     // are spelled here exactly once.
-    const PLUGIN_ROW_CONFIG_KEY = 'dsh-reading-shelf#ui-bookshelf'
+    const PLUGIN_ROW_CONFIG_KEY = 'dsh-bookberth#ui-bookshelf'
 
     // Example start commands for the built-in presets, taken from each project's
     // current documentation. They are display-only and never executed: the plugin

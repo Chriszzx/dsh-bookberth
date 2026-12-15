@@ -55,7 +55,7 @@ test('the packaged old Host, renamed Host, restart and rollback use the same she
     await rm(dir, { recursive: true, force: true })
   })
   const old = await loadHost(oldRoot, 'dsh-bookshelf', '0.7.1')
-  const renamed = await loadHost(newRoot, 'dsh-reading-shelf', '0.7.2')
+  const renamed = await loadHost(newRoot, 'dsh-bookberth', '0.7.2')
   const epub = await readFile(new URL('./fixtures/epub-0.6.5.epub', import.meta.url))
   const { id, baseline } = await withShelf(old, async json => {
     const { book } = await json('/books?name=rename-test.epub&format=epub', { method: 'POST', body: epub }, 201)

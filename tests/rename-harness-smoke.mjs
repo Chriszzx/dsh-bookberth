@@ -8,10 +8,10 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { browserLaunchArgs, findBrowser } from './helpers/browser-env.mjs'
 
-const base = 'd73bf5b1240bd3a04ba57ceee29193527606325f'
+const base = '0b02e541de5fb4707d67c489ede5b80122b37a33'
 const legacyRepo = 'github:Chriszzx/dsh-bookshelf'
 const old = 'dsh-bookshelf'
-const next = 'dsh-reading-shelf'
+const next = 'dsh-bookberth'
 const lane = process.env.BOOKSHELF_INSTALL_SOURCE
 assert.ok(lane === 'github' || lane === 'archive')
 assert.ok(process.env.CI && process.env.RUNNER_TEMP, 'only run on a disposable CI runner')
@@ -20,7 +20,7 @@ const home = join(root, 'harness')
 const cli = join(process.env.RUNNER_TEMP, 'dsh-cli', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
 const env = { ...process.env, DSH_HOME: home, CI: 'true' }
 const fixture = await readFile(new URL('./fixtures/epub-0.6.5.epub', import.meta.url))
-const title = 'Reading Shelf Migration Fixture'
+const title = 'Bookberth Migration Fixture'
 const sensitive = (s) => s.replace(/https?:\/\/[^\s"'<>]+/g, '[url omitted]')
 
 function run(...args) {
@@ -41,7 +41,7 @@ async function specifiers() {
   assert.equal(createHash('sha256').update(contents).digest('hex'), expected)
   const archive = join(root, legacyFile)
   await writeFile(archive, contents)
-  const candidate = resolve('.native-candidate/.local/release/v0.7.2/dsh-reading-shelf-0.7.2.tgz')
+  const candidate = resolve('.native-candidate/.local/release/v0.7.2/dsh-bookberth-0.7.2.tgz')
   assert.equal(createHash('sha256').update(await readFile(candidate)).digest('hex'),
     (await readFile(candidate + '.sha256', 'utf8')).trim().split(/\s+/)[0])
   return [archive, candidate]
