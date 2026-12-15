@@ -2,7 +2,7 @@ name: Rename Harness smoke
 on:
   push:
     branches: [test/reading-shelf-harness-migration]
-    paths: [tests/rename-harness-smoke.mjs]
+    paths: [tests/rename-harness-smoke.mjs, .github/workflows/rename-harness-smoke.yml]
 permissions:
   contents: read
 jobs:
@@ -14,8 +14,6 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
         source: [github, archive]
-    env:
-      DSH_HOME: ${{ runner.temp }}/dsh-rename-smoke
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,6 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - uses: pnpm/action-setup@v4
       - uses: browser-actions/setup-chrome@v1
         id: chrome
         with:
