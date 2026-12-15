@@ -35,7 +35,9 @@ test('package declares a public, installable DSH bundle', async () => {
   assert.equal(manifest.dsh.bundle.platforms.includes('win32'), true)
 
   const client = await readFile(new URL('client.js', root), 'utf8')
-  assert.match(client.slice(0, 80), /id: 'dsh-bookshelf'/)
+  const clientRegistration = /^window\.__ModuleLoader__\.load\(\{\s*id:\s*'([^']+)'/.exec(client)
+  assert.equal(clientRegistration?.[1], manifest.name, 'Harness client registration must match the package name')
+  assert.match(client, /SIDEBAR_TAB_ID = '@local\/dsh-bookshelf\/reader'/, 'preserve the reader tab ID for existing sessions')
 
   // The Plugins page keys a bundle row's configuration page by
   // `<package name>#<row id>`. Both halves live in files above, so renaming the
