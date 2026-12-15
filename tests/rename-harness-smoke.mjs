@@ -138,9 +138,24 @@ async function withHarness(label, check) {
     const navigation = await cdp('Page.navigate', { url: login })
     assert.ok(!navigation.errorText, 'could not load Harness Web GUI')
     const matches = `Array.from(document.querySelectorAll('button,[role="button"],a')).filter(e =>
-      (e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent || '').trim().match(/^(Bookshelf|书架)$/) &&
+      [e.getAttribute('aria-label'), e.getAttribute('title'), e.innerText].some(value => /^(Bookshelf|Books|书架|图书)$/i.test(value?.trim() || '')) &&
       e.getClientRects().length > 0)`
-    await waitFor(matches + '.length > 0', 'the shelf entry did not appear in the actual Harness sidebar')
+    try {
+      await waitFor(matches + '.length > 0', 'the shelf entry did not appear in the actual Harness sidebar')
+    } catch (error) {
+      // Output only disposable-run UI labels and a status, never the launch URL or cookies.
+      const diagnostic = await evaluate(`(async () => ({
+        pathname: location.pathname,
+        state: document.readyState,
+        title: document.title,
+        headings: Array.from(document.querySelectorAll('h1,h2')).slice(0, 12).map(e => e.innerText.trim().slice(0, 100)),
+        controls: Array.from(document.querySelectorAll('button,[role="button"]')).filter(e => e.getClientRects().length).slice(0, 24)
+          .map(e => [e.getAttribute('aria-label'), e.getAttribute('title'), e.innerText.trim().slice(0, 80)]),
+        shelfStatus: await fetch('/bookshelf/api/books').then(r => r.status).catch(() => 0),
+      }))()`).catch(() => null)
+      console.log(sensitive(JSON.stringify(diagnostic)))
+      throw error
+    }
     assert.equal(await evaluate(matches + '.length'), 1, 'exactly one shelf entry')
     await evaluate(matches + '[0].click()')
     await waitFor("Boolean(document.querySelector('.bs-root'))", 'the shelf panel did not mount')
