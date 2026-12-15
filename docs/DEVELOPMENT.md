@@ -46,16 +46,21 @@ node scripts/run-checks.mjs all
 2. 获准后推送 `next`，等候选提交的远端 CI 通过：`test.yml`（语法与单元/接口矩阵）和 `browser.yml`（浏览器套件组矩阵）两条工作流都必须是绿的。浏览器作业独立于门禁，可以整条或按套件组单独重跑（`workflow_dispatch` 或 Actions 的 Re-run），失败日志作为 artifact 保留 14 天；任何一条没过，就留在候选提交上修或重跑，不要继续打包。通过后用独立的 `DSH_HOME` 通过 GitHub 安装同一提交，确认 `ui-bookshelf` 已加入配置，再启动 DSH 打开书架和样书。
 
    ```sh
-   dsh plugin --profile web add 'github:Chriszzx/dsh-bookshelf#<commit-sha>'
+   dsh plugin --profile web add 'github:Chriszzx/dsh-reading-shelf#<commit-sha>'
    dsh --profile web --dump-config
    ```
 
-3. 从干净的候选提交运行 `npm run pack:release`。打包前先跑 `npm pack --dry-run --json` 核对文件清单：版本号是本次要发布的版本，`docs/` 下只包含 `DETAIL.md`、`DETAIL.zh.md`、`preview.svg`、`preview.zh.svg` 四个文件，不得带出 `docs/local/` 维护笔记或其他文档。在 `.local/release/vX.Y.Z/` 核对 `dsh-bookshelf-X.Y.Z.tgz` 和对应的 `.sha256`，确认包中含 Host、Client、Bundle 配置与阅读资源。需要重新打包同一版本时，先移开旧的本地产物。在另一个隔离的 `DSH_HOME` 中安装这份包，启动真实 DSH Web。从侧栏打开书架，导入 EPUB 和 PDF 样书，翻页并添加书签，关书重开后核对页码和书签；再到 Plugins 页打开该插件的详情，英文与中文各看一次 DETAIL 插图，确认图片正常显示、没有回退成 README、没有元数据诊断。记录实际测试的 DSH 版本。
+3. 从干净的候选提交运行 `npm run pack:release`。打包前先跑 `npm pack --dry-run --ignore-scripts --json` 核对文件清单：版本号是本次要发布的版本，`docs/` 下只包含 `DETAIL.md`、`DETAIL.zh.md`、`preview.svg`、`preview.zh.svg` 四个文件，不得带出 `docs/local/` 维护笔记或其他文档。在 `.local/release/vX.Y.Z/` 核对 `dsh-reading-shelf-X.Y.Z.tgz` 和对应的 `.sha256`，确认包中含 Host、Client、Bundle 配置与阅读资源。需要重新打包同一版本时，先移开旧的本地产物。在另一个隔离的 `DSH_HOME` 中安装这份包，启动真实 DSH Web。从侧栏打开书架，导入 EPUB 和 PDF 样书，翻页并添加书签，关书重开后核对页码和书签；再到 Plugins 页打开该插件的详情，英文与中文各看一次 DETAIL 插图，确认图片正常显示、没有回退成 README、没有元数据诊断。记录实际测试的 DSH 版本。
 
    ```sh
-   dsh plugin --profile web add ./.local/release/vX.Y.Z/dsh-bookshelf-X.Y.Z.tgz
+   dsh plugin --profile web add ./.local/release/vX.Y.Z/dsh-reading-shelf-X.Y.Z.tgz
    dsh --profile web --dump-config
    dsh --profile web --host 127.0.0.1 --port 0 --no-open
    ```
 4. 验收通过且获准发布后，以快进方式将该提交更新到 `main`，给同一提交打 `vX.Y.Z` 标签。打标签前再确认该提交的 `test.yml` 与 `browser.yml` 都是绿的：标签所在提交的浏览器作业失败时，先重跑确认（`workflow_dispatch` 或 Actions 的 Re-run），或把标签移到绿的提交；不要在「tag 红」的状态下发布 Release，也不要留下「tag 红 + Release 已发」。在 GitHub Release 上传发布包与校验文件，填写中英文说明，核对两个附件后发布正式版。README 的默认安装方式是 GitHub 源码，Release 提供固定版本的独立安装包。
 5. 目录条目的描述或安装信息需要调整时，再按第三方目录流程提交。市场截图在本仓库的 `screenshots.json` 维护。
+
+## 改名验收（v0.7.2）
+
+- 用 `node tests/rename-host-compat.mjs /path/to/old/package /path/to/new/package` 对解包后的官方 v0.7.1 和候选归档运行 Host 回归。脚本自建临时 Harness 主目录，验证旧版写入、新版读取与继续写入、新版重启和回退旧版。它不代替真实 Harness 安装。
+- 在实际支持的 macOS 或 Windows 上，分别用官方 GitHub 来源和发布归档走一次[迁移步骤](MIGRATION.md)，使用不同的临时 `DSH_HOME` 和试验书库。确认升级与回退前后各只有一个书架入口，插件配置页可打开，书签、批注和阅读位置保留。不要同时加载两个包。候选提交尚在旧仓库时，从旧仓库地址固定到候选 SHA 测试；仓库改名后再用新地址复测。

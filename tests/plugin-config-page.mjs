@@ -30,7 +30,7 @@ let engineOrigin = ''
 
 // The local row configuration key: `<package name>#<row id>` as package.json and
 // cordis.patch.yml declare them.
-const ROW_CONFIG_KEY = 'dsh-bookshelf#ui-bookshelf'
+const ROW_CONFIG_KEY = 'dsh-reading-shelf#ui-bookshelf'
 
 apply(
   {

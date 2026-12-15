@@ -1,4 +1,4 @@
-# dsh-bookshelf
+# dsh-reading-shelf
 
 A local PDF and EPUB bookshelf and reader for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI. It integrates reading, annotations, speech synthesis, and page-level AI discussions into a native sidebar workspace.
 
@@ -42,16 +42,20 @@ Requires DSH `>=0.2.0-rc.2 <0.4.0-0` and Node `^22.19.0 || >=24.0.0` on macOS or
 需要 DSH `>=0.2.0-rc.2 <0.4.0-0` 与 Node `^22.19.0 || >=24.0.0`，支持 macOS 与 Windows。DSH 0.3.x 的客户端插件运行在 React 19 上，并在插件处理器之前完成 HTTP 路由准入；0.7.1 同时支持 0.2.x 与 0.3.x 两条线，而 DSH 0.3.x 本身要求 Node `>=24.22.3`。
 
 ```sh
-dsh plugin --profile web add github:Chriszzx/dsh-bookshelf
+dsh plugin --profile web add github:Chriszzx/dsh-reading-shelf#v0.7.2
 ```
 
-DSH installs the plugin directly from GitHub. Restart the profile to open Bookshelf in the sidebar. Append the release tag to install a specific version, such as `github:Chriszzx/dsh-bookshelf#v0.7.1`.
+DSH installs the plugin directly from GitHub. Restart the profile to open Bookshelf in the sidebar. Append the release tag to install a specific version, such as the pinned version above.
 
-DSH 直接从 GitHub 安装插件。重启该 profile 后，从侧栏打开书架。要安装指定版本，可在仓库地址后加标签，例如 `github:Chriszzx/dsh-bookshelf#v0.7.1`。
+DSH 直接从 GitHub 安装插件。重启该 profile 后，从侧栏打开书架。要安装指定版本，可在仓库地址后加标签，如上方命令所示。
 
-Releases also provide a `.tgz` and SHA-256 checksum. Install a downloaded package with `dsh plugin --profile web add ./dsh-bookshelf-X.Y.Z.tgz`. [Releases](https://github.com/Chriszzx/dsh-bookshelf/releases) · [Changelog](CHANGELOG.md)
+Releases also provide a `.tgz` and SHA-256 checksum. Install a downloaded package with `dsh plugin --profile web add ./dsh-reading-shelf-X.Y.Z.tgz`. [Releases](https://github.com/Chriszzx/dsh-reading-shelf/releases) · [Changelog](CHANGELOG.md)
 
-也可下载 Release 中的 `.tgz` 和 SHA-256 校验文件，使用 `dsh plugin --profile web add ./dsh-bookshelf-X.Y.Z.tgz` 安装下载的包。[版本发布](https://github.com/Chriszzx/dsh-bookshelf/releases) · [变更记录](CHANGELOG.md)
+也可下载 Release 中的 `.tgz` 和 SHA-256 校验文件，使用 `dsh plugin --profile web add ./dsh-reading-shelf-X.Y.Z.tgz` 安装下载的包。[版本发布](https://github.com/Chriszzx/dsh-reading-shelf/releases) · [变更记录](CHANGELOG.md)
+
+Already on v0.7.1 or earlier? See [Upgrade from the old package](https://github.com/Chriszzx/dsh-reading-shelf/blob/v0.7.2/docs/MIGRATION.md) before installing. Do not install the bare npm name `dsh-bookshelf`: it names a different plugin.
+
+已安装 v0.7.1 或更早版本？请先看[旧版本迁移说明](https://github.com/Chriszzx/dsh-reading-shelf/blob/v0.7.2/docs/MIGRATION.md)。不要用 npm 的裸包名 `dsh-bookshelf` 安装，那是另一个插件。
 
 ## Core Capabilities / 核心功能
 

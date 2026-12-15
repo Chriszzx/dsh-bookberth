@@ -2,6 +2,11 @@
 
 ## Unreleased / 未发布
 
+## [0.7.2]
+
+- 仓库与安装包改名为 `dsh-reading-shelf`，以区别于 npm 上的同名旧包。书架数据路径、Host 行 ID 和阅读器标识不变。升级前请看[迁移说明](https://github.com/Chriszzx/dsh-reading-shelf/blob/v0.7.2/docs/MIGRATION.md)。
+  The repository and package are renamed to `dsh-reading-shelf` to avoid the name collision on npm. The library path, Host row ID, and reader identifiers are unchanged. See the [migration guide](https://github.com/Chriszzx/dsh-reading-shelf/blob/v0.7.2/docs/MIGRATION.md) before upgrading.
+
 ## [0.7.1](https://github.com/Chriszzx/dsh-bookshelf/releases/tag/v0.7.1) · 2026-12-13
 
 - 正式支持 DSH 0.3.x：声明的 DSH 范围扩到 `>=0.2.0-rc.2 <0.4.0-0`，同一份构建同时兼容 0.2.x 与 0.3.x。已在 DSH 0.3.0-rc.1 上确认 Host 行和书架面板正常加载。\

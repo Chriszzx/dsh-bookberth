@@ -8,10 +8,10 @@ const root = new URL('../', import.meta.url)
 
 test('package declares a public, installable DSH bundle', async () => {
   const manifest = JSON.parse(await readFile(new URL('package.json', root), 'utf8'))
-  assert.equal(manifest.name, 'dsh-bookshelf')
+  assert.equal(manifest.name, 'dsh-reading-shelf')
   assert.equal(manifest.private, undefined)
   assert.equal(manifest.license, 'MIT')
-  assert.match(manifest.repository.url, /github\.com\/Chriszzx\/dsh-bookshelf/)
+  assert.match(manifest.repository.url, /github\.com\/Chriszzx\/dsh-reading-shelf/)
   assert.ok(Array.isArray(manifest.keywords) && manifest.keywords.includes('dsh-plugin'))
   assert.equal(manifest.dsh.manifestVersion, 1)
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
@@ -30,7 +30,7 @@ test('package declares a public, installable DSH bundle', async () => {
   assert.equal(released[1], manifest.version, 'package.json version must match the newest CHANGELOG section')
 
   const patch = await readFile(new URL('cordis.patch.yml', root), 'utf8')
-  assert.match(patch, /name: 'dsh-bookshelf'/)
+  assert.ok(patch.includes(`name: '${manifest.name}'`))
   assert.equal(manifest.dsh.bundle.platforms.includes('darwin'), true)
   assert.equal(manifest.dsh.bundle.platforms.includes('win32'), true)
 
@@ -45,6 +45,7 @@ test('package declares a public, installable DSH bundle', async () => {
   // itself.
   const insertedRow = /^\s*-\s*id:\s*'?([^'\s]+)'?\s*$/m.exec(patch)
   assert.ok(insertedRow, 'cordis.patch.yml must declare the inserted row id')
+  assert.equal(insertedRow[1], 'ui-bookshelf', 'keep the existing profile row ID during the rename')
   const rowConfigKey = `${manifest.name}#${insertedRow[1]}`
   const registeredKey = /PLUGIN_ROW_CONFIG_KEY = '([^']*)'/.exec(client)
   assert.ok(registeredKey, 'client.js must declare PLUGIN_ROW_CONFIG_KEY')
