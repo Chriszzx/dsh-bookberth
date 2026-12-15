@@ -1,0 +1,40 @@
+name: Rename Harness smoke
+on:
+  push:
+    branches: [test/reading-shelf-harness-migration]
+    paths: [tests/rename-harness-smoke.mjs]
+permissions:
+  contents: read
+jobs:
+  harness:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        source: [github, archive]
+    env:
+      DSH_HOME: ${{ runner.temp }}/dsh-rename-smoke
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+        with:
+          chrome-version: '157'
+      - name: Install isolated Harness CLI
+        shell: bash
+        run: npm install --prefix "$RUNNER_TEMP/dsh-cli" --no-audit --no-fund --ignore-scripts --save-exact @deepseek-ai/dsh@0.3.0-rc.2
+      - name: Pack candidate on the archive lane
+        if: matrix.source == 'archive'
+        run: npm run pack:release
+      - name: Install, exercise and roll back in Harness
+        run: node tests/rename-harness-smoke.mjs
+        env:
+          BOOKSHELF_INSTALL_SOURCE: ${{ matrix.source }}
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
