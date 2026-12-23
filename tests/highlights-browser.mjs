@@ -59,7 +59,9 @@ function epubBytes(title, chapters, language = 'zh') {
   return zipSync(files)
 }
 
-const page = `<!doctype html><html><head><meta charset="utf-8"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div>
+// Start with an explicitly light host even if macOS is currently dark.
+// The test toggles the DSH dark-mode attribute after opening the book.
+const page = `<!doctype html><html style="color-scheme:light"><head><meta charset="utf-8"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div>
 <script src="/react.js"></script><script src="/react-dom.js"></script>
 <script>window.__ModuleLoader__={load(d){window.definition=d}};</script><script src="/client.js"></script>
 <script>

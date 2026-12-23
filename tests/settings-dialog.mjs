@@ -174,6 +174,7 @@ try {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ fontFamily: 'serif', fontSize: 15, pageMode: 'paged' }),
   })
+  calls.settings = 0 // Exclude the fixture write above.
   // One synthesised sentence so the cache panel has something to clear.
   const seededAudio = await fetch(`${api}/tts/synthesize`, {
     method: 'POST',
@@ -233,21 +234,91 @@ try {
   }
   await waitForMount()
 
-  // The settings window opens with three tabs and starts on reading.
+  // The settings window opens with four tabs and starts on reading.
   assert.equal(await evaluate(`(async()=>{
     await openSettings();
     const tabs=[...document.querySelectorAll('.bs-settings-tab')].map(node=>node.textContent);
-    check(tabs.join(',')==='settingsTabReading,settingsTabSpeech,settingsTabOther','tabs: '+tabs.join(','));
+    check(tabs.join(',')==='settingsTabReading,settingsTabAppearance,settingsTabSpeech,settingsTabOther','tabs: '+tabs.join(','));
     check(tab('settingsTabReading').getAttribute('aria-selected')==='true','reading tab selected');
     check(!!document.querySelector('select[aria-label="fontFamily"]'),'reading controls are present');
     return true;
   })()`), true)
+
+  // Appearance is a device preference, independent of per-book and default typography.
+  assert.equal(await evaluate(`(async()=>{
+    tab('settingsTabAppearance').click();
+    await until(()=>dialog().querySelectorAll('.bs-theme-choice').length===12);
+    const shelf=document.querySelector('.bs-shelf');
+    const pick=(scope,id)=>dialog().querySelector('[data-scope="'+scope+'"] [data-choice="'+id+'"]').click();
+    const current=scope=>dialog().querySelector('[data-scope="'+scope+'"] [aria-pressed="true"]').dataset.choice;
+    check(current('reader')==='auto' && current('shelf')==='auto','follow DSH by default');
+    pick('shelf','sage');
+    await until(()=>shelf.dataset.bsTheme==='sage');
+    const sage=getComputedStyle(shelf).backgroundColor;
+    check(sage==='rgb(226, 236, 223)' && current('reader')==='auto','shelf updates immediately');
+    pick('reader','midnight');
+    await until(()=>current('reader')==='midnight');
+    check(getComputedStyle(shelf).backgroundColor===sage,'reader leaves shelf alone');
+    check(getComputedStyle(dialog().querySelector('.bs-theme-excerpt')).backgroundColor==='rgb(16, 21, 31)','reading preview follows the selected theme');
+    document.getElementById('root').style.width='360px';
+    check(dialog().scrollWidth<=dialog().clientWidth && dialog().offsetWidth<=360,'theme dialog fits narrow window');
+    const options=dialog().querySelector('.bs-theme-options');
+    check(options.scrollWidth<=options.clientWidth && options.children[3].offsetTop>options.children[0].offsetTop,'narrow window wraps previews');
+    document.getElementById('root').style.width='';
+    check(!document.body.style.getPropertyValue('--dsw-alias-bg-base'),'host unchanged');
+    await closeSettings();
+    await openSettings();
+    tab('settingsTabAppearance').click();
+    await until(()=>dialog().querySelector('.bs-theme-choice'));
+    check(current('reader')==='midnight' && current('shelf')==='sage','both choices retained');
+    check(localStorage.getItem('bookshelf.appearance.shelf.v1')==='sage','shelf preference saved');
+    check(localStorage.getItem('bookshelf.appearance.reader.v1')==='midnight','reader preference saved');
+    pick('reader','auto');
+    pick('shelf','auto');
+    await until(()=>shelf.dataset.bsTheme==='auto');
+    check(!shelf.style.getPropertyValue('--dsw-alias-bg-base'),'auto releases overrides');
+    tab('settingsTabReading').click();
+    await until(()=>document.querySelector('select[aria-label="fontFamily"]'));
+    return true;
+  })()`), true)
+  assert.equal(calls.settings, 0, 'appearance does not write typography defaults')
+
+  // Drag through several values before the first write finishes. The sample
+  // updates immediately and closing the panel must not drop the final value.
+  await evaluate(`(async()=>{
+    const host=document.getElementById('root');
+    host.style.width='360px';
+    const panel=dialog().querySelector('.bs-settings-body');
+    check(panel.scrollWidth<=panel.clientWidth+1,'narrow reading controls fit');
+    const adjust=(key,value)=>{
+      const input=dialog().querySelector('input[type=range][aria-label="'+key+'"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,String(value));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    for(const size of [18,19,20,21,22]) adjust('fontSize',size);
+    adjust('lineHeight',1.65);
+    adjust('pageMargins',46);
+    const sample=dialog().querySelector('.bs-type-specimen');
+    await until(()=>getComputedStyle(sample.querySelector('p')).fontSize==='22px');
+    check(Math.abs(parseFloat(getComputedStyle(sample.querySelector('p')).lineHeight)-36.3)<.01,'preview line height');
+    check(getComputedStyle(sample).paddingLeft==='31px','sample margins update');
+    await closeSettings();
+    host.style.width='';
+    await openSettings();
+  })()`)
 
   // Reading settings still persist from the dialog.
   await evaluate(`(async()=>{choose('fontFamily','preset:mono');await wait(600)})()`)
   assert.ok(calls.settings > 0, 'font choice must save')
   const savedDefaults = await (await fetch(`${api}/settings`)).json()
   assert.equal(savedDefaults.settings.fontFamily, 'mono')
+  assert.equal(savedDefaults.settings.fontSize, 22)
+  assert.equal(savedDefaults.settings.lineHeight, 1.65)
+  assert.equal(savedDefaults.settings.pageMargin, 46)
+  await evaluate(`(async()=>{
+    dialog().querySelector('.bs-type-reset').click();
+    await until(()=>dialog().querySelector('.bs-type-reset').disabled);
+  })()`)
 
   // Read-aloud is configurable here without opening a book.
   assert.equal(await evaluate(`(async()=>{

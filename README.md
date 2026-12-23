@@ -42,7 +42,7 @@ Requires DSH `>=0.2.0-rc.2 <0.4.0-0` and Node `^22.19.0 || >=24.0.0` on macOS or
 需要 DSH `>=0.2.0-rc.2 <0.4.0-0` 与 Node `^22.19.0 || >=24.0.0`，支持 macOS 与 Windows。DSH 0.3.x 的客户端插件运行在 React 19 上，并在插件处理器之前完成 HTTP 路由准入；0.7.1 同时支持 0.2.x 与 0.3.x 两条线，而 DSH 0.3.x 本身要求 Node `>=24.22.3`。
 
 ```sh
-dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.2
+dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.3
 ```
 
 DSH installs the plugin directly from GitHub. Restart the profile to open Bookshelf in the sidebar. Append the release tag to install a specific version, such as the pinned version above.
@@ -53,19 +53,43 @@ Releases also provide a `.tgz` and SHA-256 checksum. Install a downloaded packag
 
 也可下载 Release 中的 `.tgz` 和 SHA-256 校验文件，使用 `dsh plugin --profile web add ./dsh-bookberth-X.Y.Z.tgz` 安装下载的包。[版本发布](https://github.com/Chriszzx/dsh-bookberth/releases) · [变更记录](CHANGELOG.md)
 
-Already on v0.7.1 or earlier? See [Upgrade from the old package](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.2/docs/MIGRATION.md) before installing. Do not install the bare npm name `dsh-bookshelf`: it names a different plugin.
+Already on v0.7.1 or earlier? See [Upgrade from the old package](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.3/docs/MIGRATION.md) before installing. Do not install the bare npm name `dsh-bookshelf`: it names a different plugin.
 
-已安装 v0.7.1 或更早版本？请先看[旧版本迁移说明](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.2/docs/MIGRATION.md)。不要用 npm 的裸包名 `dsh-bookshelf` 安装，那是另一个插件。
+已安装 v0.7.1 或更早版本？请先看[旧版本迁移说明](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.3/docs/MIGRATION.md)。不要用 npm 的裸包名 `dsh-bookshelf` 安装，那是另一个插件。
 
 ## Core Capabilities / 核心功能
+
+**Appearance.** Open **Shelf settings → Appearance** to preview and choose separate themes for the shelf and reader. Both follow DSH by default. Choose White, Parchment, Sage, Graphite or Midnight to keep a fixed palette. The reading theme applies to every book on this device. You can also change it in Reading settings while a book is open. For color illustrations and scans, select **Keep original PDF colors** in the PDF reader. These preferences are stored in local storage.
+
+**外观。** 在「书架设置 → 外观」中分别预览和选择书架主题、阅读主题。两者默认跟随 DSH，也可固定为纯白、暖纸、青瓷、石墨或午夜。阅读主题适用于本机所有书籍，打开书后也可以在「阅读设置」中切换。查看彩色插图或扫描件时，可在 PDF 阅读设置中勾选「保留 PDF 原色」。这些偏好保存在当前客户端的本地存储中。
 
 **Shelf & Organization.** Import via file picker, drag-and-drop, or folder links. Manage titles with search, sorting, custom tags, and reading statuses (`Unread`, `Reading`, `Finished`), in either cover or list view. Each entry shows the title, author and status, with a percentage while reading. Both views use the filename for a missing title and “Unnamed author” for a missing author.
 
 **书架与整理。** 支持文件选择、拖拽或文件夹链接导入。提供搜索、排序、自定义标签与阅读状态（未读 / 正在阅读 / 已读完），可在封面与列表间切换。两种视图均显示书名、作者和阅读状态，在读时显示百分比。书架以文件名补全缺失的书名，以「未命名作者」补全缺失的作者。
 
+**Tags.** Select **Manage tags** to search, create, rename or delete a tag. With more than three tags or on a narrow shelf, use **Filter by tag**. In **More → Tags**, choose **Selected** to review assignments. The library supports 100 tags, up to 30 per book.
+
+**标签。** 在「管理标签」中搜索、新建、改名或删除标签。标签超过 3 个或书架较窄时，点「筛选标签」查找。打开单本书的「更多 → 标签」，点「已选」查看已勾选的标签。书库最多 100 个标签，每本书最多选 30 个。
+
+**Menus.** In either view, open **More** to rename a book, change its tags, create an audiobook or remove it with confirmation. In the Import and More menus, use ↑ and ↓ to move, Enter to choose, or Esc to close and restore focus.
+
+**菜单操作。** 在封面或列表中打开「更多」，可以重命名、设置标签、生成整书语音或删除书籍。删除前仍需确认。「导入书籍」和「更多」菜单支持 ↑ 和 ↓ 选择、回车执行、Esc 关闭并返回原按钮。
+
+**Page navigation.** Move the pointer to the top to reveal the toolbar. Click the bottom page number to jump or drag the progress bar and release to seek. During EPUB pagination the jump field uses chapter pages. Once the book is measured it uses whole-book pages. Search the table of contents and press Enter to open the first match.
+
+**翻页与定位。** 鼠标移到顶部即可唤出工具栏。点击底部页码输入目标页，或拖动进度条预览百分比，松开后跳转。EPUB 在全书分页完成前使用本章页码，完成后使用全书页码。在目录中搜索后按回车可打开第一项。本机会记住手动展开或收起目录的选择。
+
+Use ← / →, Page Up / Page Down or Shift + Space / Space to go back and forward. In an EPUB or a single-page PDF, swipe horizontally or click the left or right margin. When a PDF is wider than the viewport, swipe to pan. Fit Width and Fit Page are in PDF reading settings.
+
+可用 ← / →、Page Up / Page Down 或 Shift + 空格 / 空格向前后翻页。阅读 EPUB 或单页 PDF 时也可横向轻扫或点击左右页边。PDF 放大到超出可视宽度后，横滑用于平移。「适应宽度」和「适应页面」在 PDF 阅读设置中。
+
 **Reader & Annotations.** EPUBs open in paginated single-page or adaptive spreads with a table of contents. EPUB typography follows the publication, including unencrypted, unobfuscated regular, bold and italic faces. Missing faces fall back automatically. Changing the text size preserves heading and quotation hierarchy. Choose a reading font or switch back to the publisher’s font in reading settings. PDFs support zoom and single-page or continuous views. A failed state load offers a retry that restores the saved position and bookmarks. Separate windows can add or remove bookmarks and annotations independently. Select text to copy with citation, read aloud, or apply custom highlights and underlines; bookmarks and annotations share a searchable, sortable sidebar.
 
 **阅读与标注。** EPUB 支持单页或自适应跨页阅读和目录跳转，默认采用原书字体与排版层级，支持原书中未经加密或混淆的常规、粗体和斜体字面。缺失字面时自动回退，调字号后仍保留标题与引文层级，可在阅读设置中更换正文字体或恢复原书字体。PDF 支持缩放、单页和连续视图。读取记录失败时可重试找回进度与书签。在两个窗口中分别增删书签和标注，也会保留各自的修改。选中文本即可带出处复制、朗读或添加高亮与下划线；所有标注与书签统一汇总在可搜索、可排序的侧栏中。
+
+In an EPUB, open **Aa → Reading settings**. Expand Typeface to search and preview fonts, detect system fonts, or choose a weight and style. Drag the sliders or use the buttons at either end to adjust text size (12–30 px), line spacing (1.20–2.50×) and side margins (8–72 px). Changes are saved for this book. **Reset layout** restores the current shelf defaults, including page layout, while keeping the reading theme and annotations.
+
+在 EPUB 工具栏点击 **Aa** 打开「阅读设置」。展开「字体」可搜索和预览字体、检测系统字体、选择字重和字形。拖动滑块或点击两端按钮可调整字号（12–30 px）、行距（1.20–2.50 倍）和左右页边距（8–72 px）。调整会按书保存。「还原排版」会恢复当前书架默认的排版和分页布局，保留阅读主题与标注。
 
 From 0.6.6, EPUB reading progress and new bookmarks follow the passage across font changes, window resizes, and single-page or spread layouts. Existing bookmarks still open at their saved chapter anchor or approximate position. The sidebar's position sort interleaves bookmarks and annotations in reading order.
 

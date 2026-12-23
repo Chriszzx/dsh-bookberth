@@ -2,6 +2,24 @@
 
 ## Unreleased / 未发布
 
+## [0.7.3]
+
+- 书架设置加入 EPUB 排版预览，字号、行距和页边距可拖动调整。朗读和通用设置精简了说明。\
+  Shelf settings now preview the default EPUB layout as you adjust text size, line spacing and margins. Read Aloud and General have shorter descriptions.
+- 标签较多或窗口较窄时，书架把标签收进可搜索的筛选菜单。标签管理支持搜索、长名称换行和行内改名。单书可只看已选标签。\
+  Large tag collections and narrow shelves use a searchable filter. Search and rename tags in place, read long names on multiple lines, and review just the tags selected for a book.
+
+- 阅读时工具栏会自动淡出，页码保留在底部。点击页码可跳转，拖动进度条可预览位置。EPUB 和单页 PDF 支持横向轻扫、点击页边和空格键翻页。EPUB 目录支持搜索，并在本机记住展开或收起的选择。\
+  Reader tools fade while you read. Click the page number to jump or drag the progress bar to preview your position. Horizontal swipes, margin clicks and Space turn pages in EPUBs and single-page PDFs. Search the EPUB contents and keep your sidebar preference on this device.
+- 封面和列表共用「更多」菜单。导入、排序、标签、设置等面板采用统一的主题样式。导入和单书菜单可用方向键选择，按 Esc 返回原按钮。\
+  Cover and list views share the More menu. Import, sorting, tags and settings use the same theme. Navigate import and book menus with the arrow keys and press Escape to return to the trigger.
+
+- EPUB 书内的「阅读设置」增加实时排版预览、可搜索的字体列表和字号、行距、左右页边距滑块。点击滑块两端可以微调，选择「还原排版」可恢复当前书架的排版默认值，保留阅读主题和标注。\
+  EPUB reading settings now show a live sample and searchable font previews. Drag the text size, line spacing and margin sliders or use their end buttons to fine-tune the layout. Reset layout restores the shelf defaults for this book and keeps the current theme and annotations.
+
+- 在「书架设置 → 外观」中分别选择书架和阅读主题，实时预览正文。两者默认跟随 DSH，也可固定为纯白、暖纸、青瓷、石墨或午夜。阅读时可直接换色，PDF 还可保留原色。主题选择保存在本机。\
+  Choose separate shelf and reading themes in Shelf settings → Appearance, with a live text preview. Each can follow DSH or use White, Parchment, Sage, Graphite or Midnight. Switch themes while reading or keep original PDF colors. Choices stay on this device.
+
 ## [0.7.2]
 
 - 仓库与安装包改名为 `dsh-bookberth`，以区别于 npm 上的同名旧包。书架数据路径、Host 行 ID 和阅读器标识不变。升级前请看[迁移说明](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.2/docs/MIGRATION.md)。

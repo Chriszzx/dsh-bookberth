@@ -168,6 +168,15 @@ try {
     const defaults=annotationsModule.DEFAULT_ANNOTATION_STYLE;
     document.querySelector('.bs-reader-bar [aria-label="annotationStyle"]').click();
     await until(()=>document.querySelector('.bs-annotation-menu'));
+    const switchTool=async(label,selector)=>{
+      const button=document.querySelector('.bs-reader-bar [aria-label="'+label+'"]')
+      const rect=button.getBoundingClientRect()
+      check(button.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2)),'toolbar stays clickable with panel open')
+      button.click()
+      await until(()=>document.querySelector(selector)&&document.querySelectorAll('.bs-popover-backdrop').length===1)
+    }
+    await switchTool('readingSettings','.bs-reader-settings')
+    await switchTool('annotationStyle','.bs-annotation-menu')
     const menu=document.querySelector('.bs-annotation-menu');
     check(menu.getAttribute('role')==='dialog','annotation menu role');
     check(menu.getAttribute('aria-label')==='annotationStyle','annotation menu label');
@@ -183,7 +192,7 @@ try {
     check(!document.querySelector('.bs-annotation-thickness'),'highlight category hides underline thickness');
     check(!document.querySelector('.bs-annotation-underline-options'),'highlight category hides underline styles');
     check(document.querySelector('.bs-annotation-hue').getAttribute('type')==='range','hue is a range input');
-    check(document.querySelector('.bs-annotation-preview').textContent.startsWith('Lorem ipsum dolor sit amet'),'live preview specimen');
+    check(document.querySelector('.bs-annotation-preview').textContent==='typeSample','uses the localized typography specimen');
     const specimenStyle=getComputedStyle(document.querySelector('.bs-annotation-preview'));
     check(specimenStyle.fontSize==='19px','preview follows the reading font size: '+specimenStyle.fontSize);
     check(specimenStyle.fontFamily.includes('serif'),'preview follows the reading font family: '+specimenStyle.fontFamily);

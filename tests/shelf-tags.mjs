@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { prepareBrowserEnvironment, browserLaunchArgs, navigateTestPage } from './helpers/browser-env.mjs'
+import { TAG_LIMITS } from '../tags.js'
 import { zipSync, strToU8 } from '../assets/fflate.mjs'
 
 const pluginDir = fileURLToPath(new URL('../', import.meta.url))
@@ -137,6 +138,12 @@ try {
   }
   await waitForMount()
 
+  // Dismiss the first-run guide before testing actual click targets.
+  await evaluate(`(async()=>{
+    await until(()=>document.querySelector('.bs-guide-dialog .bs-button-primary'))
+    document.querySelector('.bs-guide-dialog .bs-button-primary').click()
+    await until(()=>!document.querySelector('.bs-guide-dialog'))
+  })()`)
   // The shelf opens on "all" with one book in the derived unread category.
   assert.deepEqual(
     await evaluate(`(async()=>{
@@ -157,7 +164,7 @@ try {
     await until(()=>document.querySelector('.bs-tag-dialog .bs-tag-new input'));
     setValue(document.querySelector('.bs-tag-dialog .bs-tag-new input'),'心理学');
     [...document.querySelectorAll('.bs-tag-dialog .bs-tag-new button')].find(node=>node.textContent==='createTag').click();
-    await until(()=>[...document.querySelectorAll('.bs-tag-manage-row input')].some(input=>input.value==='心理学'));
+    await until(()=>[...document.querySelectorAll('.bs-tag-name')].some(node=>node.textContent==='心理学'));
     document.querySelector('.bs-tag-dialog [aria-label="dismiss"]').click();
     await until(()=>!document.querySelector('.bs-tag-dialog'));
     await until(()=>document.querySelectorAll('.bs-tab').length===5);
@@ -212,11 +219,13 @@ try {
   // Renaming a tag updates the tab without touching the assignment.
   assert.equal(await evaluate(`(async()=>{
     document.querySelector('[aria-label="manageTags"]').click();
+    await until(()=>document.querySelector('[aria-label="renameTag"]'));
+    document.querySelector('[aria-label="renameTag"]').click();
     await until(()=>document.querySelector('.bs-tag-manage-row input'));
     const row=document.querySelector('.bs-tag-manage-row');
     setValue(row.querySelector('input'),'认知科学');
     row.querySelector('.bs-button').click();
-    await until(()=>document.querySelector('.bs-tag-manage-row input').value==='认知科学');
+    await until(()=>document.querySelector('.bs-tag-name')?.textContent==='认知科学');
     document.querySelector('.bs-tag-dialog [aria-label="dismiss"]').click();
     await until(()=>tab('认知科学') && tab('认知科学').textContent==='认知科学1');
     return true;
@@ -230,7 +239,7 @@ try {
     await until(()=>[...document.querySelectorAll('.bs-tag-manage-row .bs-button')].some(node=>node.textContent==='confirmDeleteTag'));
     [...document.querySelectorAll('.bs-tag-manage-row .bs-button')].find(node=>node.textContent==='confirmDeleteTag').click();
     await until(()=>!document.querySelector('.bs-tag-manage-row'));
-    document.querySelector('.bs-tag-dialog .bs-tag-foot button').click();
+    document.querySelector('.bs-tag-dialog [aria-label="dismiss"]').click();
     await until(()=>!document.querySelector('.bs-tag-dialog'));
     await until(()=>document.querySelectorAll('.bs-tab').length===4);
     return true;
@@ -244,6 +253,107 @@ try {
   assert.equal(listed.books[0].statusManual, true)
   assert.deepEqual(await evaluate('window.errors'), [])
   console.log('shelf tags: categories, assignment, status override, rename and delete')
+  // Exercise both Host limits using actual tags in the temporary library.
+  const ids = []
+  for (let i = 1; i <= TAG_LIMITS.maxTags; i++) {
+    const name = i === 1 ? '超长标签'.repeat(8) : i === 2 ? 'A'.repeat(32) : '书单 Travel ' + i
+    const response = await fetch(`${origin}/bookshelf/api/tags`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }),
+    })
+    assert.ok(response.ok)
+    ids.push((await response.json()).tag.id)
+  }
+  await navigateTestPage(socket, `${origin}/test.html`)
+  await waitForMount()
+  await evaluate(`(async()=>{
+    window.one=selector=>document.querySelector(selector);
+    window.all=selector=>Array.from(document.querySelectorAll(selector));
+    window.fits=node=>node.scrollWidth<=node.clientWidth+1;
+    window.reachable=(list,button)=>{
+      check(list.scrollHeight>list.clientHeight,'long list scrolls');
+      button.scrollIntoView({block:'nearest'});
+      const r=button.getBoundingClientRect();
+      check(button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)), 'last item reachable');
+    };
+    await until(()=>one('.bs-tag-filter'));
+    for (const width of [1120,360]) {
+      Object.assign(one('#root').style,{width:width+'px',height:'550px'});
+      check(one('.bs-tabs').offsetHeight<=50 && fits(one('.bs-tabs')),'single filter row at '+width);
+      check(one('.bs-scroll').clientHeight>275,'books still visible');
+    }
+    one('.bs-tag-filter').click();
+    await until(()=>all('.bs-tag-filter-list button').length===100);
+    reachable(one('.bs-tag-filter-list'),all('.bs-tag-filter-list button').at(-1));
+    setValue(one('.bs-tag-filter-panel input'),'ＴＲＡＶＥＬ 100');
+    await until(()=>all('.bs-tag-filter-list button').length===1);
+    one('.bs-tag-filter-list button').click();
+    await until(()=>one('.bs-empty-title')?.textContent==='emptyCategoryTitle');
+    check(one('.bs-tag-filter').title==='书单 Travel 100','selected filter name');
+    tab('categoryAll').click();
+    await until(()=>one('.bs-more'));
+    one('[aria-label="manageTags"]').click();
+    await until(()=>all('.bs-tag-manage-row').length===100);
+    const dialog=one('.bs-tag-window'), list=one('.bs-tag-manage-list');
+    check(!one('.bs-tag-new') && dialog.textContent.includes('tagLibraryFull'),'library limit');
+    check(fits(dialog) && fits(list) && all('.bs-tag-name').every(fits),'long names wrap');
+    check(all('.bs-tag-name')[0].offsetHeight>all('.bs-tag-name')[2].offsetHeight,'full-length name spans lines');
+    const last=all('.bs-tag-manage-row').at(-1);
+    reachable(list,last.querySelector('[aria-label="deleteTag"]'));
+    last.querySelector('[aria-label="deleteTag"]').click();
+    await until(()=>one('.bs-tag-confirm'));
+    check(fits(one('.bs-tag-confirm')),'inline delete confirmation fits');
+    one('.bs-tag-confirm button').click();
+    await until(()=>!one('.bs-tag-confirm'));
+    const search=dialog.querySelector('input'), y=search.getBoundingClientRect().top;
+    setValue(search,'Not present');
+    await until(()=>list.textContent==='noTagMatches');
+    check(y===search.getBoundingClientRect().top,'search stays put with no matches');
+    setValue(search,'travel 100');
+    await until(()=>all('.bs-tag-manage-row').length===1);
+    one('[aria-label="renameTag"]').click();
+    await until(()=>one('.bs-tag-manage-row input'));
+    setValue(one('.bs-tag-manage-row input'),'Last 书单');
+    one('.bs-tag-manage-row .bs-button-primary').click();
+    await until(()=>all('.bs-tag-name').some(node=>node.textContent==='Last 书单'));
+    one('.bs-tag-window [aria-label="dismiss"]').click();
+    await until(()=>!one('.bs-tag-window'));
+    one('.bs-more').scrollIntoView({block:'center'});
+    one('.bs-more').click();
+    await until(()=>one('.bs-cover-menu'));
+    all('.bs-cover-menu button').find(node=>node.textContent==='bookTags').click();
+    await until(()=>all('.bs-tag-options button').length===100);
+    const choices=all('.bs-tag-options button'), options=one('.bs-tag-options');
+    check(fits(options) && fits(one('.bs-tag-window')) && choices.every(fits),'narrow book tag picker fits');
+    reachable(options,choices.at(-1));
+    choices.at(-1).click();
+    for(const button of choices.slice(0,29)) {
+      button.click();
+      await until(()=>button.getAttribute('aria-pressed')==='true');
+    }
+    check(choices[29].disabled && !choices[0].disabled,'only additional tags disabled at 30');
+    choices[0].click();
+    await until(()=>!choices[29].disabled);
+    choices[29].click();
+    await until(()=>choices[0].disabled);
+    one('.bs-tag-tools button').click();
+    await until(()=>all('.bs-tag-options button').length===30);
+    const save=one('.bs-tag-window button[type=submit]'), r=save.getBoundingClientRect();
+    check(r.bottom<=550 && save.contains(document.elementFromPoint(r.left+10,r.top+10)),'save reachable');
+    save.click();
+    await until(()=>!one('.bs-tag-window'));
+    one('.bs-tag-filter').click();
+    await until(()=>one('.bs-tag-filter-panel input'));
+    setValue(one('.bs-tag-filter-panel input'),'last');
+    await until(()=>all('.bs-tag-filter-list button').length===1);
+    one('.bs-tag-filter-list button').click();
+    await until(()=>one('.bs-tag-filter').title==='Last 书单' && one('.bs-book-title'));
+  })()`)
+  const filled = await (await fetch(`${origin}/bookshelf/api/books`)).json()
+  assert.equal(filled.tags.length, TAG_LIMITS.maxTags)
+  assert.equal(filled.books[0].tags.length, TAG_LIMITS.maxPerBook)
+  assert.deepEqual(new Set(filled.books[0].tags), new Set([ids.at(-1), ...ids.slice(1, 30)]))
+  assert.deepEqual(await evaluate('window.errors'), [])
+  console.log('shelf tags: full library, narrow layouts, search, selection limits and persistence')
 } finally {
   try { socket?.close() } catch {}
   if (chrome && chrome.exitCode === null) {

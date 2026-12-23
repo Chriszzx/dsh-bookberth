@@ -98,6 +98,7 @@ function sanitizeSettings(value) {
   const lineHeight = clampNumber(value.lineHeight, 1.2, 2.5)
   if (lineHeight !== undefined) settings.lineHeight = Math.round(lineHeight * 100) / 100
   if (SETTING_PAGE_MARGINS.has(value.pageMargin)) settings.pageMargin = value.pageMargin
+  else if (Number.isFinite(value.pageMargin)) settings.pageMargin = Math.round(clampNumber(value.pageMargin, 8, 72))
   if (SETTING_THEMES.has(value.theme)) settings.theme = value.theme
   if (value.pageMode === 'paged' || value.pageMode === 'scroll') settings.pageMode = 'paged'
   if (value.pageSpread === 'auto' || value.pageSpread === 'single') settings.pageSpread = value.pageSpread

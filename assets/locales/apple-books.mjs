@@ -25,8 +25,7 @@ export const en = {
   appleTotal: '{count} books',
   appleProgress: '{percent}% read',
   appleLastOpened: 'Opened {date}',
-  appleBooksImportToggle: 'Apple Books import',
-  appleBooksImportToggleHint: 'macOS only. Turn this off to hide the Apple Books button; the shelf and page discussion keep working.',
+  appleBooksImportToggle: 'Show Apple Books import',
 }
 
 export const zh = {
@@ -52,6 +51,5 @@ export const zh = {
   appleTotal: '共 {count} 本',
   appleProgress: '阅读 {percent}%',
   appleLastOpened: '最近打开 {date}',
-  appleBooksImportToggle: 'Apple Books 导入',
-  appleBooksImportToggleHint: '仅 macOS 可用。关闭后隐藏 Apple Books 按钮，书架和页面讨论仍可使用。',
+  appleBooksImportToggle: '显示 Apple Books 导入按钮',
 }

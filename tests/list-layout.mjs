@@ -185,6 +185,24 @@ try {
     return buttons.map(button=>button.getAttribute('aria-pressed'));
   })()`), ['true', 'false'])
 
+  // The same keyboard and focus behavior is shared by import and book menus.
+  await evaluate(`(async()=>{
+    for(const selector of ['.bs-import-trigger','.bs-more']){
+      const trigger=document.querySelector(selector);
+      const key=(el,key)=>el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+      key(trigger,'ArrowDown');
+      await until(()=>document.querySelector('[role=menu]'));
+      const items=[...document.querySelectorAll('[role=menuitem]')];
+      check(document.activeElement===items[0],'focus enters menu');
+      key(items[0],'ArrowUp');
+      check(document.activeElement===items.at(-1),'up wraps to last item');
+      if(selector==='.bs-more')check(items.map(i=>i.textContent).join(',')==='rename,bookTags,audiobookMenu,delete','cover menu matches rows');
+      key(items.at(-1),'Escape');
+      await until(()=>!document.querySelector('[role=menu]'));
+      check(document.activeElement===trigger,'Escape restores trigger focus');
+    }
+  })()`)
+
   // The list shows one row per book with the same status rules.
   assert.equal(await evaluate(`(async()=>{
     toggleLayout('layoutList');

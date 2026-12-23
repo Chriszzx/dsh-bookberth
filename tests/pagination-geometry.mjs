@@ -41,6 +41,11 @@ const Panel=regs.find(r=>r.o.name==='main').C;
 const root=ReactDOM.createRoot(document.getElementById('root'));root.render(React.createElement(Panel,{t}));
 ${conditionRuntimeScript()}
 window.click=title=>{const b=document.querySelector('button[title="'+title+'"]');if(!b)throw Error('missing '+title);ReactDOM.flushSync(()=>b.click())};
+window.setMargin=value=>{
+ const input=document.querySelector('.bs-reader-settings input[aria-label="pageMargins"]')
+ Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value)
+ ReactDOM.flushSync(()=>input.dispatchEvent(new Event('input',{bubbles:true})))
+};
 window.segment=text=>{const b=[...document.querySelectorAll('.bs-segment')].find(b=>b.textContent===text);if(!b)throw Error('missing '+text);ReactDOM.flushSync(()=>b.click())};
 window.label=()=>[...document.querySelectorAll('.bs-control-label')].map(e=>e.textContent).find(s=>s.includes('pageOf')||s.includes('pageRangeOf'))||'';
 // The last page is spelled pageOf(current=N,total=N) in single-page mode and
@@ -156,12 +161,57 @@ try {
  await evaluate('until(()=>{const s=inspect();return s.mounted&&s.scroll===0},{message:"the page turned back"})')
  const pointer=await evaluate(`(()=>{const r=document.querySelector('.bs-epub-frame').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`)
  await command('Input.dispatchMouseEvent',{type:'mouseWheel',...pointer,deltaX:baseline.width*.55,deltaY:0})
- // A wheel input must not move the page at all: hold the invariant over a
- // bounded repaint window instead of sleeping and hoping nothing happened.
- await evaluate(`(async()=>{await hold(250,()=>{const s=inspect();return !s.mounted||s.scroll===${baseline.scroll}},'horizontal trackpad must not leave a fractional page')})()`)
- const afterWheel=await evaluate('mountedInspect()');console.log('After horizontal trackpad input',afterWheel)
- assert.equal(afterWheel.scroll,baseline.scroll,'horizontal trackpad must not leave a fractional page')
+ // A single gesture, including momentum events, moves exactly one screen.
+ await command('Input.dispatchMouseEvent',{type:'mouseWheel',...pointer,deltaX:90,deltaY:0})
+ await evaluate('until(()=>inspect().scroll>0,{message:"wheel advances a page"})')
+ const afterWheel=await evaluate('settled()')
+ assert.ok(Math.abs(afterWheel.scroll-baseline.width)<1,'momentum must land on exactly one spread')
  assert.deepEqual(afterWheel.leaks,[],'trackpad must not reveal parts of adjacent pages')
+ const frameEdge=await evaluate("document.querySelector('.bs-epub-frame').getBoundingClientRect().left + 5")
+ for(const type of ['mousePressed','mouseReleased']){
+  await command('Input.dispatchMouseEvent',{type,x:frameEdge,y:pointer.y,button:'left',clickCount:1})
+ }
+ await evaluate('until(()=>inspect().scroll===0,{message:"clicking the left margin turns back"})')
+ await evaluate(`(async()=>{
+   const doc=document.querySelector('.bs-epub-frame').contentDocument
+   const key=shiftKey=>doc.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',shiftKey,bubbles:true,cancelable:true}))
+   key(false)
+   await until(()=>inspect().scroll>0,{message:'Space turns forward'})
+   key(true)
+   await until(()=>inspect().scroll===0,{message:'Shift+Space turns back'})
+   click('jumpPage')
+   const input=document.querySelector('.bs-page-jump input')
+   if(document.activeElement!==input)throw Error('jump input did not receive focus')
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'5')
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+   await settle(30)
+   input.form.requestSubmit()
+   await until(()=>label().includes('current=5,'),{message:'page number jump'})
+   click('jumpPage')
+   document.querySelector('.bs-page-jump input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))
+   await until(()=>!document.querySelector('.bs-page-jump'))
+   if(!document.querySelector('.bs-reader'))throw Error('Escape closed the book')
+   document.querySelector('.bs-progress').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}))
+   await until(()=>inspect().scroll===0)
+ })()`)
+ // Dragging only previews the new position until the pointer is released.
+ const bar=await evaluate("(()=>{const r=document.querySelector('.bs-progress').getBoundingClientRect();return {x:r.x+r.width*.3,y:r.y+r.height/2}})()")
+ await command('Input.dispatchMouseEvent',{type:'mousePressed',...bar,button:'left',clickCount:1})
+ await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:bar.x+40,y:bar.y,buttons:1})
+ await evaluate("until(()=>!!document.querySelector('.bs-seek-preview'))")
+ assert.equal((await evaluate('mountedInspect()')).scroll,0,'previewing a seek leaves the current spread in place')
+ await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:bar.x+40,y:bar.y,button:'left',clickCount:1})
+ await evaluate(`(async()=>{
+   await until(()=>inspect().scroll>0&&!document.querySelector('.bs-seek-preview'))
+   document.querySelector('.bs-progress').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}))
+   await until(()=>inspect().scroll===0)
+   click('immersive')
+   await until(()=>document.querySelector('.bs-reader-focus') && !document.querySelector('.bs-reader-bar'))
+   if(!document.querySelector('.bs-page-number')||document.querySelector('.bs-epub-toc')?.offsetWidth)throw Error('focus mode must retain the page number and hide the TOC')
+   document.querySelector('.bs-epub-frame').contentDocument.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))
+   await until(()=>document.querySelector('.bs-reader-bar') && !document.querySelector('.bs-reader-focus'))
+   await settled()
+ })()`)
  // A progress hover/focus must never resize the reading viewport or repaginate.
  async function checkProgressGeometry() {
   await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2})
@@ -198,12 +248,14 @@ try {
  }
  await checkProgressGeometry()
  const rows=[]
- for(const margin of ['Standard','Compact','Fill']){
-  await evaluate(`(async()=>{if(!document.querySelector('.bs-reader-settings'))click('readingSettings');segment('margin${margin}');await settled()})()`)
+ for(const [margin,vertical] of [[40,40],[32,36],[8,28],[54,40]]){
+  await evaluate(`(async()=>{if(!document.querySelector('.bs-reader-settings'))click('readingSettings');setMargin(${margin});await settled()})()`)
   for(const [width,height] of [[1200,850],[807,701],[511,600],[1049.5,810.5]]){
    await evaluate(`(async()=>{const root=document.getElementById('root');root.style.width='${width}px';root.style.height='${height}px';await settled()})()`)
    for(let turn=0;turn<3;turn++){
     const state=await evaluate('mountedInspect()');assert.deepEqual(state.leaks,[],`${margin} ${width}x${height} page ${turn}: no adjacent/partial lines`);assert.ok(state.visible>0)
+    assert.equal(state.gap,2*margin,'column gap reflects the chosen margin')
+    assert.equal(state.padY,2*vertical,'numeric margins preserve the preset vertical padding')
     assert.ok(Math.abs(state.column+state.gap-state.width)<.1,'column + gap must equal actual reading viewport')
     assert.ok(Math.abs(state.scroll/state.width-Math.round(state.scroll/state.width))<.002,'page scroll must align with viewport')
     assert.equal(Number(state.label.match(/total=(\d+)/)?.[1]),Math.ceil((state.scrollWidth-1)/state.width),'hidden probe and visible chapter agree on page count')
@@ -212,13 +264,14 @@ try {
    }
   }
  }
- await evaluate(`(async()=>{segment('marginStandard');document.getElementById('root').style.width='1200px';await settled();click('nextPage');await settled()})()`)
+ await evaluate(`(async()=>{setMargin(40);document.getElementById('root').style.width='1200px';await settled();click('nextPage');await settled()})()`)
  const anchor=await evaluate('capture()')
  for(const [width,height] of [[819,650],[1333,940],[611,777]]){
   await evaluate(`(async()=>{document.getElementById('root').style.width='${width}px';document.getElementById('root').style.height='${height}px';await settled()})()`)
   const result=await evaluate('anchorVisible()');assert.ok(result.visible,`same text anchor survives resize to ${width}x${height}: ${JSON.stringify(result)}`)
  }
- for(const action of ['fontLarger','fontLarger','fontLarger','toc','toc','fontSmaller','fontSmaller','fontSmaller']){
+ // Switching from settings to the TOC dismisses the floating panel.
+ for(const action of ['fontLarger','fontLarger','fontLarger','toc','toc','readingSettings','fontSmaller','fontSmaller','fontSmaller']){
   await evaluate(`(async()=>{click('${action}');await settled()})()`)
   assert.ok((await evaluate('anchorVisible()')).visible,`reading anchor survives ${action}`)
   assert.deepEqual((await evaluate('mountedInspect()')).leaks,[],`page boundaries survive ${action}`)
@@ -291,12 +344,18 @@ try {
  const shortResponse=await fetch(`${origin}/bookshelf/api/books?name=short.epub&title=Short&format=epub`,{method:'POST',body:shortArchive});assert.equal(shortResponse.status,201)
  const shortBook=(await shortResponse.json()).book
  await fetch(`${origin}/bookshelf/api/books/${shortBook.id}/state`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({settings:{pageMode:'paged',pageSpread:'auto'}})})
- // The short book has three spine entries, so settled()'s single-chapter page
- // count check does not apply; its visible label is the observable to wait for.
+ // With three spine entries the page label can update before the new
+ // iframe loads. Wait for the actual chapter and its layout, including the
+ // empty middle chapter, before reading the column count or turning again.
  await evaluate(`(async()=>{click('back');remount();await until(()=>[...document.querySelectorAll('.bs-book-title')].some(n=>n.textContent==='Short'));const title=[...document.querySelectorAll('.bs-book-title')].find(n=>n.textContent==='Short');title.closest('.bs-card').querySelector('.bs-cover').click();await until(()=>document.querySelector('.bs-epub-frame'));await until(()=>label()==='pageOf(current=1,total=3)',{message:'the first short chapter is laid out'})})()`)
  for(const current of [1,2,3]){
+  await evaluate(`until(()=>{
+   const doc=document.querySelector('.bs-epub-frame')?.contentDocument
+   if(!doc?.documentElement.style.getPropertyValue('--bb-page-columns'))return false
+   const text=doc.body.innerText.trim()
+   return ${current}===1?text.startsWith('First short chapter.'):${current}===2?!text:text.startsWith('Last short chapter.')
+  },{message:'short chapter ${current} is mounted and paginated'})`)
   const state=await evaluate('mountedInspect()');assert.equal(state.columns,2);assert.equal(state.label,`pageOf(current=${current},total=3)`,'short/empty chapters count one real page each');assert.equal(state.scroll,0);assert.deepEqual(state.leaks,[])
-  // An empty chapter has no text to settle on, so wait for its page label.
   if(current<3)await evaluate(`(async()=>{click('nextPage');await until(()=>label().includes('current=${current+1}'),{message:'advanced to short chapter ${current+1}'})})()`)
  }
  const shortState = await pollUntil(async()=>{
@@ -482,9 +541,8 @@ try {
 
  await evaluate(`(async()=>{
     click('readingSettings')
-    const select = document.querySelector('.bs-reader-settings select[aria-label="fontFamily"]')
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select,'preset:mono')
-    select.dispatchEvent(new Event('change',{bubbles:true}))
+    document.querySelector('.bs-type-picker summary').click()
+    ReactDOM.flushSync(()=>document.querySelector('.bs-font-choice[value="preset:mono"]').click())
     click('dismiss')
     await until(()=>{
       const view = document.querySelector('.bs-epub-frame').contentWindow
@@ -542,6 +600,8 @@ try {
 } finally {
  socket?.close()
  if(chrome&&chrome.exitCode===null){const exited=once(chrome,'exit');chrome.kill('SIGTERM');await exited}
+ // A Chrome helper may keep the inherited pipe open after browser exit.
+ chrome?.stderr?.destroy()
  if(server){server.closeAllConnections();await new Promise(r=>server.close(r))}
  assert.equal(await realpath(temporary),ownedPath);await rm(ownedPath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }

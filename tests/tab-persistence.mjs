@@ -225,9 +225,50 @@ try {
   const totalPages = Number(epub.before.match(/total=(\d+)/)[1])
   assert.ok(Math.abs(initialPage - (1 + .4 * (totalPages - 1))) <= 2, 'legacy 40% position restores within one spread')
   console.log('EPUB legacy position restored in paged layout', epub)
+  await evaluate(`(async()=>{
+    const before=labels();
+    click('readingSettings');
+    document.querySelector('[data-choice="graphite"]').click();
+    await until(()=>document.querySelector('.bs-reader').dataset.bsTheme==='graphite');
+    click('dismiss');
+    await roundTrip();
+    check(labels()===before,'changing theme or remounting lost the page');
+    check(document.querySelector('.bs-epub-frame').contentDocument.documentElement.style.getPropertyValue('--bb-bg')==='#303133','reopening retains the selected theme');
+  })()`)
   delayWrites = true
   const pdf = await evaluate(`(async()=>{click('back');await openBook('PDF');await until(()=>document.querySelector('.bs-pdf-page'));await until(()=>labels()==='pageOf(current=2,total=5)',{message:'PDF restores its saved page'});const before=labels();await roundTrip();check(labels()===before,'PDF initial page changed');click('nextPage');const turned=labels();await roundTrip();check(labels()===turned,'PDF immediate switch lost page: '+turned+' -> '+labels());return {before,after:labels()}})()`)
   console.log('PDF single + delayed writes', pdf)
+  await evaluate(`(async()=>{
+    const jump=async value=>{
+      click('jumpPage')
+      const input=document.querySelector('.bs-page-jump input')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,String(value))
+      ReactDOM.flushSync(()=>input.dispatchEvent(new Event('input',{bubbles:true})))
+      input.form.requestSubmit()
+      await until(()=>labels()==='pageOf(current='+value+',total=5)')
+    }
+    await jump(5)
+    check(document.querySelector('button[title="nextPage"]').disabled,'PDF last page disables next')
+    await jump(3)
+    click('bookmarksTab')
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))
+    await until(()=>!document.querySelector('.bs-bookmarks-panel'))
+    check(!!document.querySelector('.bs-reader'),'Escape closes PDF bookmarks without leaving the book')
+  })()`)
+  await evaluate(`(async()=>{
+    const before=labels();
+    const scroll=document.querySelector('.bs-pdf-scroll');
+    const canvas=scroll.querySelector('canvas');
+    check(scroll.dataset.tint==='dark' && getComputedStyle(canvas).mixBlendMode==='screen','PDF inherits reader appearance');
+    click('readingSettings');
+    document.querySelector('.bs-reader-settings input[type="checkbox"]').click();
+    await until(()=>!scroll.dataset.tint);
+    check(getComputedStyle(canvas).filter==='none','PDF original colors restored');
+    document.querySelector('[data-choice="auto"]').click();
+    await until(()=>document.querySelector('.bs-reader').dataset.bsTheme==='auto');
+    click('dismiss');
+    check(before===labels() && scroll.querySelector('canvas')===canvas,'PDF page unchanged');
+  })()`)
   const continuous = await evaluate(`(async()=>{const before=labels();click('pdfViewMode');const scroller=document.querySelector('.bs-pdf-scroll');check(!!scroller,'PDF switched to continuous mode');scroller.scrollTop=0;scroller.dispatchEvent(new Event('scroll'));await hold(600,()=>labels()===before,'PDF mode switch lost current page: '+before);await roundTrip();check(labels()===before,'PDF continuous page changed');check(document.querySelectorAll('.bs-pdf-page').length>1,'PDF view lost');return labels()})()`)
   console.log('PDF continuous', continuous)
   await evaluate(`(async()=>{
@@ -322,6 +363,9 @@ try {
 } finally {
   socket?.close()
   if (chrome && chrome.exitCode === null) { const exited = once(chrome, 'exit'); chrome.kill('SIGTERM'); await exited }
+  // A Chrome helper can inherit the stderr pipe and outlive the browser.
+  // Stop waiting on its output once the test browser has shut down.
+  chrome?.stderr?.destroy()
   if (server) { server.closeAllConnections(); await new Promise(r => server.close(r)) }
   // Delete only the exact temporary directory created and resolved above.
   assert.equal(await realpath(temporary), ownedPath)

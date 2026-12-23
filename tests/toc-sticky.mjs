@@ -169,6 +169,30 @@ try {
   assert.equal(result.wideTabsPinned, true, `wide tabs stay at the aside top: ${JSON.stringify(result)}`)
   assert.equal(result.wideHitTabs, true, `wide tabs stay clickable: ${JSON.stringify(result)}`)
   assert.equal(result.bookmarkSelected, true, `bookmarks tab switches after scrolling: ${JSON.stringify(result)}`)
+  await evaluate(`(async()=>{
+    document.getElementById('root').style.width='420px'
+    document.querySelector('.bs-aside-tab').click()
+    await until(()=>document.querySelectorAll('.bs-toc-label').length===40)
+    const query=document.querySelector('.bs-toc-search')
+    const label=document.querySelectorAll('.bs-toc-label')[39].textContent
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(query,label)
+    query.dispatchEvent(new Event('input',{bubbles:true}))
+    await until(()=>document.querySelectorAll('.bs-toc-label').length===1)
+    query.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))
+    await until(()=>!document.querySelector('.bs-epub-toc') && document.querySelector('.bs-epub-frame')?.contentDocument?.body?.textContent.includes('Chapter 40'))
+  })()`)
+  // One short chapter per page. Jumping backwards must resolve the new
+  // spine entry, even when the previous document was on the last page.
+  await evaluate(`(async()=>{
+    await until(()=>document.querySelector('button[title="jumpPage"]'))
+    document.querySelector('button[title="jumpPage"]').click()
+    await until(()=>document.querySelector('.bs-page-jump input')?.max==='40')
+    const input=document.querySelector('.bs-page-jump input')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'17')
+    ReactDOM.flushSync(()=>input.dispatchEvent(new Event('input',{bubbles:true})))
+    input.form.requestSubmit()
+    await until(()=>document.querySelector('.bs-epub-frame')?.contentDocument?.body?.textContent.includes('Chapter 17 sentence'))
+  })()`)
   assert.deepEqual(await evaluate('window.errors'), [])
   console.log('toc sticky: tabs stay pinned above the scrolling chapter list')
 } finally {

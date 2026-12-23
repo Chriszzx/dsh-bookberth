@@ -81,7 +81,9 @@ function epubBytes(title, chapters, language = 'zh') {
   return zipSync(files)
 }
 
-const page = `<!doctype html><html><head><meta charset="utf-8"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div>
+// Start with an explicitly light host even if macOS is currently dark.
+// The test toggles the DSH dark-mode attribute after opening the book.
+const page = `<!doctype html><html style="color-scheme:light"><head><meta charset="utf-8"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div>
 <script src="/react.js"></script><script src="/react-dom.js"></script>
 <script>window.__ModuleLoader__={load(d){window.definition=d}};</script><script src="/client.js"></script>
 <script>
@@ -274,7 +276,20 @@ try {
     check(value('--bb-bg')==='#151517','follow mode must use the DSH dark surface: '+value('--bb-bg'));
     document.querySelector('.bs-reader-bar [aria-label="readingSettings"]').click();
     await until(()=>document.querySelector('.bs-reader-settings'));
-    check(!document.querySelector('.bs-reader-settings').textContent.includes('readingTheme'),'manual theme setting removed');
+    const chooseTheme=id=>document.querySelector('.bs-reader-settings [data-choice="'+id+'"]').click();
+    const pageLeft=frame.contentDocument.body.scrollLeft;
+    chooseTheme('paper');
+    await until(()=>value('--bb-bg')==='#f6ecd7');
+    check(getComputedStyle(document.querySelector('.bs-reader')).backgroundColor==='rgb(246, 236, 215)','toolbar matches the page');
+    document.body.removeAttribute('data-ds-dark-theme');
+    await hold(120,()=>value('--bb-bg')==='#f6ecd7','a pinned theme ignores host switches');
+    chooseTheme('midnight');
+    await until(()=>value('--bb-bg')==='#10151f');
+    check(scheme()==='dark' && value('--bb-fg')==='#d1d9e6','night reading palette');
+    check(frame.contentDocument.documentElement===root && frame.contentDocument.body.scrollLeft===pageLeft,'theme changes preserve the page');
+    document.body.setAttribute('data-ds-dark-theme','');
+    chooseTheme('auto');
+    await until(()=>value('--bb-bg')==='#151517');
     document.body.removeAttribute('data-ds-dark-theme');
     await until(()=>scheme()==='light');
     check(value('--bb-fg')==='#0f1115','follow mode must track DSH back to light: '+value('--bb-fg'));
@@ -699,6 +714,9 @@ try {
     chrome.kill('SIGKILL')
     await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 2000))])
   }
+  // A Chrome helper can inherit the stderr pipe and outlive the browser.
+  // Stop waiting on its output once the test browser has shut down.
+  chrome?.stderr?.destroy()
   if (server) await new Promise(resolve => server.close(resolve))
   await rm(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }

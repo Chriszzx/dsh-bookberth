@@ -40,6 +40,16 @@ window.click=title=>{const b=document.querySelector('button[title="'+title+'"]')
 // frame element already carries one.
 window.mountedFrame=async()=>{await until(()=>document.querySelector('.bs-epub-frame')?.contentDocument?.body,{message:'the chapter frame is mounted'});return document.querySelector('.bs-epub-frame')};
 window.choose=(label,value)=>{const s=document.querySelector('select[aria-label="'+label+'"]');if(!s)throw Error('missing '+label);if(![...s.options].some(o=>o.value===String(value)))throw Error('missing option '+value+' for '+label);s.value=String(value);ReactDOM.flushSync(()=>s.dispatchEvent(new Event('change',{bubbles:true})))};
+window.pickFont=value=>{
+ const choice=[...document.querySelectorAll('.bs-font-choice')].find(button=>button.value===value)
+ if(!choice)throw Error('missing font option '+value)
+ ReactDOM.flushSync(()=>choice.click())
+};
+window.adjust=(label,value)=>{
+ const input=document.querySelector('.bs-type-controls input[aria-label="'+label+'"]')
+ Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value)
+ ReactDOM.flushSync(()=>input.dispatchEvent(new Event('input',{bubbles:true})))
+};
 window.nativeFontBlob=(weight,italic,variable)=>{
  const tables=variable?2:1,os=12+tables*16,fvar=os+64,b=new ArrayBuffer(fvar+(variable?36:0)),v=new DataView(b),tag=(p,s)=>{for(let i=0;i<4;i++)v.setUint8(p+i,s.charCodeAt(i))};
  v.setUint32(0,65536);v.setUint16(4,tables);tag(12,'OS/2');v.setUint32(20,os);v.setUint32(24,64);v.setUint16(os+4,weight);v.setUint16(os+62,italic?1:0);
@@ -130,6 +140,12 @@ try {
     await new Promise(resolve => setTimeout(resolve, 50))
   }
   await evaluate(`(async()=>{await until(()=>document.querySelectorAll('.bs-card').length===16)})()`)
+  // Dismiss the first-run guide before testing actual click targets.
+  await evaluate(`(async()=>{
+    await until(()=>document.querySelector('.bs-guide-dialog .bs-button-primary'))
+    document.querySelector('.bs-guide-dialog .bs-button-primary').click()
+    await until(()=>!document.querySelector('.bs-guide-dialog'))
+  })()`)
   const widths = []
   for (const width of [1260, 1600, 480, 1600]) {
     const state = await evaluate(`(async()=>{document.getElementById('root').style.width='${width}px';await settle(120);const root=document.querySelector('.bs-root'),g=document.querySelector('.bs-grid'),cards=[...g.children],a=cards[0].getBoundingClientRect(),r=root.getBoundingClientRect();const row=cards.filter(c=>Math.abs(c.getBoundingClientRect().top-a.top)<1);const last=row[row.length-1].getBoundingClientRect();return{viewport:innerWidth,left:a.left-r.left,card:a.width,columns:row.length,rowRight:last.right,gridRight:g.getBoundingClientRect().right,width:r.width,overflow:root.scrollWidth-root.clientWidth}})()`)
@@ -207,12 +223,40 @@ try {
   assert.ok(winHeader.height >= 48 && winHeader.height < 51)
   assert.notEqual(winHeader.subtitle, 'none')
   assert.ok((await evaluate(`(async()=>{const frame=await mountedFrame();return frame.contentWindow.getComputedStyle(frame.contentDocument.body).fontFamily})()`)).includes('Source Han Serif CN'))
-  await evaluate(`(async()=>{const frame=await mountedFrame();const scrollBefore=frame.contentDocument.body.scrollLeft;click('nextPage');await until(()=>frame.contentDocument.body.scrollLeft!==scrollBefore,{message:'the page turns before the font pass'});capture();click('readingSettings');await until(()=>[...document.querySelector('select[aria-label="fontFamily"]').options].some(o=>o.value==='font:Georgia'));choose('fontFamily','font:Georgia');await until(()=>[...document.querySelector('select[aria-label="fontWeight"]').options].some(o=>o.value==='700'));choose('fontWeight',700);choose('fontStyle','italic');const style=()=>frame.contentWindow.getComputedStyle(frame.contentDocument.body);await until(()=>{const s=style();return s.fontFamily.includes('Georgia')&&s.fontWeight==='700'&&s.fontStyle==='italic'},{message:'family, weight and italic reach the chapter'});await frame.contentDocument.fonts.ready})()`)
+  await evaluate(`(async()=>{
+    const frame=await mountedFrame(), scrollBefore=frame.contentDocument.body.scrollLeft;
+    click('nextPage');
+    await until(()=>frame.contentDocument.body.scrollLeft!==scrollBefore,{message:'the page turns before the font pass'});
+    capture(); click('readingSettings');
+    document.querySelector('.bs-type-picker summary').click();
+    await until(()=>document.querySelector('.bs-font-choice[value="font:Georgia"]'));
+    adjust('findFont','Geor');
+    await until(()=>document.querySelectorAll('.bs-font-choice').length===1);
+    pickFont('font:Georgia');
+    await until(()=>[...document.querySelector('select[aria-label="fontWeight"]').options].some(o=>o.value==='700'));
+    choose('fontWeight',700); choose('fontStyle','italic');
+    const style=()=>frame.contentWindow.getComputedStyle(frame.contentDocument.body);
+    await until(()=>{const s=style();return s.fontFamily.includes('Georgia')&&s.fontWeight==='700'&&s.fontStyle==='italic'},{message:'family, weight and italic reach the chapter'});
+    await frame.contentDocument.fonts.ready;
+    document.querySelector('.bs-type-picker summary').click();
+  })()`)
   assert.ok(await evaluate('anchorVisible().visible'), 'font family, weight and italic changes retain the visible reading anchor')
   const applied = await evaluate(`(async()=>{const f=await mountedFrame(),s=f.contentWindow.getComputedStyle(f.contentDocument.body);return{family:s.fontFamily,weight:s.fontWeight,style:s.fontStyle}})()`)
   assert.ok(applied.family.includes('Georgia'), JSON.stringify(applied))
   assert.equal(applied.weight, '700')
   assert.equal(applied.style, 'italic')
+  assert.equal(await evaluate(`(async()=>{
+    adjust('fontSize',22); adjust('lineHeight',1.65); adjust('pageMargins',46);
+    const matches=selector=>{
+      const doc=document.querySelector(selector)?.contentDocument;
+      if(!doc?.body)return false;
+      const style=doc.defaultView.getComputedStyle(doc.body);
+      return style.fontSize==='22px' && Math.abs(parseFloat(style.lineHeight)-36.3)<.01 && style.paddingLeft==='46px'
+    };
+    await until(()=>matches('.bs-epub-frame')&&matches('.bs-epub-probe'),{message:'three sliders update both renderers'});
+    const preview=getComputedStyle(document.querySelector('.bs-type-specimen p'));
+    return preview.fontFamily.includes('Georgia') && preview.fontSize==='22px' && anchorVisible().visible
+  })()`), true, 'preview and the original text location survive slider input')
   const popup = await evaluate(`(()=>{const p=document.querySelector('.bs-reader-settings').getBoundingClientRect(),b=document.querySelector('.bs-reader-bar').getBoundingClientRect();return{top:p.top,bottom:b.bottom}})()`)
   assert.ok(popup.top >= popup.bottom + 6 && popup.top <= popup.bottom + 10, 'settings follow measured toolbar geometry')
   await evaluate(`(async()=>{document.documentElement.dataset.platform='darwin';document.documentElement.style.setProperty('--dsh-frame-top-clearance','48px');await until(()=>parseFloat(getComputedStyle(document.querySelector('.bs-reader-bar')).paddingTop)===54,{message:'macOS keeps its overlay clearance'})})()`)
@@ -231,11 +275,23 @@ try {
   assert.equal(await evaluate(`document.querySelector('.bs-epub-frame').contentWindow.getComputedStyle(document.querySelector('.bs-epub-frame').contentDocument.body).fontStyle`), 'italic', 'per-book font style survives reopen')
   defaults = await (await fetch(`${origin}/bookshelf/api/settings`)).json()
   assert.equal(defaults.settings.fontName, 'Source Han Serif CN', 'book changes preserve global defaults')
+  assert.equal(await evaluate(`(async()=>{
+    const frame=await mountedFrame();
+    const style=()=>frame.contentWindow.getComputedStyle(frame.contentDocument.body);
+    if(style().paddingLeft!=='46px'||style().fontSize!=='22px'||Math.abs(parseFloat(style().lineHeight)-36.3)>.01)return false;
+    click('readingSettings');
+    const oldTheme=document.querySelector('.bs-reader').dataset.bsTheme;
+    document.querySelector('.bs-type-reset').click();
+    await until(()=>style().fontFamily.includes('Source Han Serif CN') && style().fontWeight==='500' && style().paddingLeft==='40px' && style().fontSize==='19px');
+    const reset=document.querySelector('.bs-type-reset').disabled && oldTheme===document.querySelector('.bs-reader').dataset.bsTheme;
+    click('dismiss');
+    return reset;
+  })()`), true, 'reopen retains precise values, and reset uses shelf defaults without changing theme')
   await evaluate(`(async()=>{click('back');await until(()=>document.querySelector('.bs-card'));[...document.querySelectorAll('.bs-card')].find(c=>c.querySelector('.bs-book-title')?.textContent==='Layout 0').querySelector('.bs-cover').click();await until(()=>document.querySelector('.bs-epub-frame'));const frame=document.querySelector('.bs-epub-frame');await until(()=>frame.contentWindow.getComputedStyle(frame.contentDocument.body).fontFamily.includes('monospace'),{message:'the legacy per-book preset wins over the named default'})})()`)
   const legacyFont = await evaluate(`document.querySelector('.bs-epub-frame').contentWindow.getComputedStyle(document.querySelector('.bs-epub-frame').contentDocument.body).fontFamily`)
   assert.ok(legacyFont.includes('monospace') && !legacyFont.includes('Source Han'), 'legacy per-book presets override new named global defaults')
-  await evaluate(`(async()=>{click('back');await until(()=>document.querySelector('.bs-card'));[...document.querySelectorAll('.bs-card')].find(c=>c.querySelector('.bs-book-title')?.textContent==='Layout 1').querySelector('.bs-cover').click();await until(()=>document.querySelector('.bs-epub-frame'));click('readingSettings');await until(()=>document.querySelector('select[aria-label="fontFamily"]')?.value==='font:Unavailable Font For Test',{message:'the missing font stays the saved preference'})})()`)
-  assert.equal(await evaluate(`document.querySelector('select[aria-label="fontFamily"]').value`), 'font:Unavailable Font For Test')
+  await evaluate(`(async()=>{click('back');await until(()=>document.querySelector('.bs-card'));[...document.querySelectorAll('.bs-card')].find(c=>c.querySelector('.bs-book-title')?.textContent==='Layout 1').querySelector('.bs-cover').click();await until(()=>document.querySelector('.bs-epub-frame'));click('readingSettings');await until(()=>document.querySelector('.bs-font-choice[aria-pressed="true"]')?.value==='font:Unavailable Font For Test',{message:'the missing font stays the saved preference'})})()`)
+  assert.equal(await evaluate(`document.querySelector('.bs-font-choice[aria-pressed="true"]').value`), 'font:Unavailable Font For Test')
   assert.ok(await evaluate(`document.querySelector('.bs-reader-settings').textContent.includes('fontMissingHint')`), 'missing fonts retain the saved preference and explain the fallback')
   assert.ok(await evaluate(`document.querySelector('.bs-epub-frame').contentDocument.querySelector('p').getBoundingClientRect().height>0`), 'missing fonts still render readable content')
   await evaluate(`(async()=>{
@@ -245,10 +301,11 @@ try {
     card.querySelector('.bs-cover').click();
     await until(()=>document.querySelector('.bs-epub-frame')?.contentDocument?.getElementById('note'));
     click('readingSettings');
-    await until(()=>document.querySelector('select[aria-label="fontFamily"]'));
+    document.querySelector('.bs-type-picker summary').click();
+    await until(()=>document.querySelector('.bs-font-choice'));
   })()`)
   for (const [mode, size] of [['publisher', 19], ['mono', 20], ['publisher', 20]]) {
-    await evaluate(`choose('fontFamily','preset:${mode}')`)
+    await evaluate(`pickFont('preset:${mode}')`)
     if (mode === 'mono') await evaluate(`click('fontLarger')`)
     const result = await evaluate(`(async()=>{
       const wanted=${size}, mode='${mode}';

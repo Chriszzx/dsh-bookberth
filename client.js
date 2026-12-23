@@ -16,11 +16,12 @@ window.__ModuleLoader__.load({
     const ASSET_ROOT = 'bookshelf/assets'
     // Bump when a served browser asset changes so a loaded page cannot keep an
     // older module from its HTTP cache.
-    const ASSET_VERSION = '25'
+    const ASSET_VERSION = '30'
     const DISCUSSION_WORKSPACE_KEY = 'bookshelf.discussion.workspace.v1'
     const APPLE_BOOKS_ENABLED_KEY = 'bookshelf.appleBooks.enabled.v1'
     // Shelf arrangement is a reading preference, so it survives a page reload
     // unlike the transient search/sort/category view state.
+    const TOC_STORAGE_KEY = 'bookshelf.toc.v1'
     const LAYOUT_STORAGE_KEY = 'bookshelf.layout.v1'
     const SHELF_LAYOUTS = ['grid', 'list']
     // Absent marker means the one-time usage guide has not opened yet. It is
@@ -67,10 +68,6 @@ window.__ModuleLoader__.load({
 .bs-import-menu-wrap{position:relative;display:inline-flex}
 .bs-import-trigger{padding-right:9px}
 .bs-import-trigger svg:last-child{opacity:.75}
-.bs-import-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:12;display:flex;flex-direction:column;gap:2px;min-width:280px;max-width:calc(100vw - 24px);padding:5px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-overlay);box-shadow:0 18px 44px -20px rgba(0,0,0,.55)}
-.bs-import-menu-item{display:flex;align-items:flex-start;gap:9px;width:100%;padding:8px 9px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer}
-.bs-import-menu-item:hover{background:var(--dsw-alias-bg-layer-2)}
-.bs-import-menu-item:focus-visible{background:var(--dsw-alias-bg-layer-2);outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
 .bs-import-menu-item>svg{flex:none;margin-top:2px;color:var(--dsw-alias-label-secondary)}
 .bs-import-menu-info{display:flex;flex-direction:column;gap:2px;min-width:0}
 .bs-import-menu-info strong{font-size:12.5px;font-weight:600;line-height:1.35}
@@ -151,38 +148,77 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-sort-select{font:inherit;font-size:11.5px;line-height:1.4;padding:5px 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);cursor:pointer}
 .bs-sort-select:hover{background:var(--dsw-alias-bg-layer-2)}
 .bs-sort-select:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.bs-tabs{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 24px 8px}
-.bs-tab{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:1.4;cursor:pointer;white-space:nowrap}
+.bs-tabs{flex:none;display:flex;align-items:center;gap:6px;padding:0 24px 8px}
+.bs-tab{flex:none;max-width:210px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:1.4;cursor:pointer;white-space:nowrap}
 .bs-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .bs-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .bs-tab[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
 .bs-tab-count{font-variant-numeric:tabular-nums;opacity:.75}
-.bs-tag-dialog{width:min(460px,calc(100vw - 28px));max-height:calc(100vh - 40px)}
-.bs-tag-section{display:flex;flex-direction:column;gap:8px;padding:0 18px 12px}
-.bs-tag-section-title{margin:0;font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-secondary)}
-.bs-tag-choices{display:flex;flex-wrap:wrap;gap:6px}
-.bs-tag-choice{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.4;cursor:pointer}
-.bs-tag-choice:hover{background:var(--dsw-alias-bg-layer-2)}
-.bs-tag-choice:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.bs-tag-choice[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-brand-primary)}
-.bs-tag-empty{margin:0;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
-.bs-tag-new{display:flex;gap:6px}
-.bs-tag-new .bs-rename-input{flex:1;min-width:0}
-.bs-tag-manage-list{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto;padding:0 18px 12px}
-.bs-tag-manage-row{display:flex;align-items:center;gap:6px}
-.bs-tag-manage-row .bs-rename-input{flex:1;min-width:0}
-.bs-tag-manage-count{flex:none;font-size:11px;line-height:1.4;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
-.bs-tag-danger{color:var(--dsw-alias-state-error-primary)}
-.bs-tag-body{flex:1;min-height:0;overflow:auto}
+.bs-status-strip{display:flex;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:3px;margin:-3px}
+.bs-tab-label{overflow:hidden;text-overflow:ellipsis}
+.bs-tabs .bs-tag-filter{max-width:min(210px,44%);margin-left:auto}
+.bs-tag-filter svg,.bs-tab-count{flex:none}
+.bs-root .bs-tag-filter-panel{width:298px;height:364px;padding:9px;gap:6px}
+.bs-tag-filter-list,.bs-tag-manage-list,.bs-tag-options{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.bs-tag-filter-list button{display:flex;gap:12px;align-items:center;width:100%;padding:8px 10px;border:none;border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer}
+.bs-tag-filter-list button:is(:hover,:focus-visible){background:var(--dsw-alias-interactive-bg-hover);outline:none}
+.bs-tag-filter-list button[aria-pressed=true]{color:var(--dsw-alias-brand-primary);font-weight:600}
+.bs-tag-dialog{width:min(460px,calc(100% - 28px))}
+.bs-apple-dialog.bs-tag-window{--pref-pad:20px;width:min(500px,calc(100% - 20px));max-height:min(590px,calc(100% - var(--bs-top-clearance) - 28px));top:calc(50% + var(--bs-top-clearance) / 2);overflow:hidden;outline:none;font-size:13px;line-height:1.45}
+.bs-tag-window[data-many=true]{height:590px}
+.bs-tag-window[data-many=true] :is(.bs-tag-form,.bs-tag-manage-list,.bs-tag-options){flex:1 1 auto}
+.bs-tag-window .bs-apple-heading{flex-direction:row;align-items:baseline;gap:10px}
+.bs-tag-window .bs-apple-title{flex:none;margin:0}
+.bs-tag-form{display:flex;flex-direction:column;min-height:0;overflow:auto}
+.bs-tag-section{padding:4px var(--pref-pad) 8px}
+.bs-tag-section-title{margin:0 0 5px}
+.bs-tag-empty{margin:0;padding:12px var(--pref-pad);font-size:12px;color:var(--dsw-alias-label-secondary);text-align:center;grid-column:1/-1}
+.bs-tag-tools{flex:none;display:flex;align-items:center;gap:8px;padding:6px var(--pref-pad) 10px}
+.bs-root .bs-tag-search{border-radius:10px;height:34px;flex:1 0 auto;width:0;background:var(--dsw-alias-bg-base)}
+.bs-root .bs-tag-search:focus-within{box-shadow:0 0 0 1px var(--dsw-alias-brand-primary)}
+.bs-tag-window .bs-tag-search input:focus-visible{outline:none}
+.bs-tag-filter-panel .bs-tag-search{width:100%;flex:none}
+.bs-tag-search svg{flex:none}
+.bs-tag-manage-list,.bs-tag-options{margin:0 calc(var(--pref-pad) - 6px) 8px;min-height:52px;padding:2px 3px}
+.bs-tag-manage-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-height:45px;padding:5px 4px 5px 8px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.bs-tag-manage-row:last-child{border:none}
+.bs-tag-manage-row>svg{flex:none;margin-right:6px;color:var(--dsw-alias-label-tertiary)}
+.bs-tag-name{min-width:0;flex:1;overflow-wrap:anywhere;text-wrap:pretty;margin-right:4px}
+.bs-tag-manage-row .bs-rename-input,.bs-tag-new .bs-rename-input{flex:1;min-width:0;width:0}
+.bs-tag-manage-count{flex:none;font-size:12px;margin-right:5px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+.bs-tag-confirm{flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-block:4px;justify-content:flex-end;font-size:12px}
+.bs-tag-confirm span{flex:1 1 180px;color:var(--dsw-alias-label-secondary)}
+.bs-tag-window .bs-tag-danger:is(.bs-button,:hover){color:var(--dsw-alias-state-error-primary,#c0392b)}
+.bs-tag-window .bs-tag-foot{padding:12px var(--pref-pad)}
+.bs-tag-foot .bs-tag-empty{padding:0;width:100%}
+.bs-tag-new{flex:none;display:flex;width:100%;gap:8px}
+.bs-tag-form>.bs-tag-new{padding:4px var(--pref-pad) 12px}
+.bs-tag-window .bs-rename-error{padding:4px var(--pref-pad);margin:0}
+.bs-tag-status{display:flex;background:var(--dsw-alias-bg-base);padding:3px;border-radius:12px}
+.bs-tag-window .bs-tag-choice{display:flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:9px;padding:7px 9px;background:transparent;color:inherit;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.bs-tag-window .bs-tag-choice[aria-pressed=true]{font-weight:600}
+.bs-tag-choice:disabled{opacity:.48;cursor:default}
+.bs-tag-window .bs-tag-status button{flex:1;padding:6px 2px;font-size:12px}
+.bs-tag-window .bs-tag-choice:is(:hover:not(:disabled),:focus-visible){background:var(--dsw-alias-interactive-bg-hover)}
+.bs-tag-window .bs-tag-status button[aria-pressed=true]{background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 4px #0002;font-weight:600}
+.bs-tag-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;grid-auto-rows:max-content;align-content:start}
+.bs-tag-window .bs-tag-options button{text-align:start;justify-content:flex-start;min-height:36px}
+.bs-tag-window :is(.bs-tag-tools,.bs-tag-options) button[aria-pressed=true]{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,currentColor 9%,transparent)}
+.bs-tag-check{display:grid;place-items:center;flex:none;width:17px;height:17px;border:1px solid var(--dsw-alias-label-tertiary);border-radius:50%}
+[aria-pressed=true]>.bs-tag-check{border:none;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
+@container bookshelf (max-width:540px){
+  .bs-apple-dialog.bs-tag-window{--pref-pad:14px}
+  .bs-tag-options{grid-template-columns:minmax(0,1fr)}
+  .bs-tag-manage-row{gap:3px}
+  .bs-tag-manage-row>svg{margin-right:3px}
+  .bs-tabs .bs-tag-filter{padding-inline:8px;gap:4px}
+  .bs-tabs .bs-tab{padding-inline:8px}
+  .bs-tabs:has(.bs-tag-filter) .bs-status-strip .bs-tab-count{display:none}
+  .bs-tabs .bs-tag-filter .bs-tab-count{display:none}
+  .bs-tabs .bs-tag-filter{max-width:32%}
+  .bs-tabs .bs-tag-filter .bs-tab-label{font-size:11.5px}
+}
 .bs-tag-foot{justify-content:flex-end}
-.bs-settings-dialog{width:min(720px,calc(100vw - 32px));max-height:min(86vh,760px)}
-.bs-settings-tabs{flex:none;display:flex;gap:6px;padding:0 18px 10px;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.bs-settings-tab{font:inherit;font-size:12.5px;line-height:1.4;padding:6px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
-.bs-settings-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
-.bs-settings-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.bs-settings-tab[aria-selected="true"]{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary)}
-.bs-settings-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:12px 18px}
-.bs-settings-cache{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-secondary)}
 .bs-settings-notice{margin:0;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-state-success-primary)}
 .bs-settings-testing{color:var(--dsw-alias-label-secondary)}
 .bs-local-status{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin:0 0 2px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
@@ -195,8 +231,6 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-local-voice{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .bs-local-voice .bs-tts-input{flex:1;min-width:140px}
 .bs-local-voice .bs-button{font-size:11.5px;padding:4px 8px}
-.bs-settings-foot{justify-content:flex-end}
-.bs-settings-actions{display:flex;gap:8px}
 .bs-tts-overlay{position:absolute;left:0;right:0;bottom:14px;z-index:9;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 12px;pointer-events:none}
 .bs-tts-dock{display:flex;align-items:center;gap:4px;max-width:min(780px,100%);min-width:0;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-overlay) 70%,transparent);-webkit-backdrop-filter:blur(18px) saturate(165%);backdrop-filter:blur(18px) saturate(165%);box-shadow:0 20px 44px -24px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.16);pointer-events:auto}
 .bs-tts-status{flex:1;min-width:0;max-width:240px;font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -306,25 +340,16 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-setting-toggle input{width:15px;height:15px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}
 .bs-setting-select{box-sizing:border-box;width:100%;min-width:0;font:inherit;font-size:12px;line-height:1.4;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);outline:none}
 .bs-setting-select:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent)}
-.bs-settings-divider{height:1px;margin:8px 0 2px;background:var(--dsw-alias-border-l1)}
 .bs-settings-hint{margin:0 0 2px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
 .bs-segmented{display:flex;flex-wrap:wrap;gap:4px}
 .bs-segment{font:inherit;font-size:11.5px;line-height:1.4;padding:4px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap}
 .bs-segment:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .bs-segment[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);font-weight:600}
 .bs-segment:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.bs-stepper{display:flex;align-items:center;gap:8px}
-.bs-stepper-button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:15px;line-height:1;cursor:pointer}
-.bs-stepper-button:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
-.bs-stepper-button:disabled{opacity:.4;cursor:default}
-.bs-stepper-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.bs-stepper-value{min-width:26px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary)}
-.bs-focus-controls{position:absolute;top:calc(var(--bs-top-clearance,0px) + 10px);right:14px;z-index:7;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-overlay);box-shadow:0 10px 30px -16px rgba(0,0,0,.55);opacity:.5;transition:opacity .15s ease}
-.bs-focus-controls:hover,.bs-focus-controls:focus-within{opacity:1}
+.bs-focus-controls{position:absolute;bottom:0;left:8px;display:flex;align-items:center;gap:2px;height:32px}
+@container bookshelf (max-width:420px){.bs-focus-controls button:last-child{display:none}}
 .bs-reader:fullscreen{width:100vw;height:100vh;border-radius:0;background:var(--dsw-alias-bg-base)}
 .bs-reader:fullscreen .bs-reader-bar{padding-top:6px}
-.bs-reader:fullscreen .bs-focus-controls{top:10px}
-.bs-settings-section{margin:12px 0 2px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .bs-font-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .bs-font-status{margin:4px 0;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
 .bs-divider{width:1px;height:16px;margin:0 5px;background:var(--dsw-alias-border-l1)}
@@ -420,15 +445,11 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
   .bs-reader-controls .bs-divider{margin:0 2px}
   .bs-reader-settings{right:8px;left:8px;width:auto}
   .bs-annotation-menu{right:8px;left:8px;width:auto}
-  .bs-focus-controls{right:8px}
   .bs-shelf-tools{padding:8px 12px;gap:6px}
   .bs-tts-overlay{padding:0 8px;bottom:10px}
   .bs-tts-dock{max-width:100%;padding:5px 6px}
   .bs-tts-status{max-width:none}
   .bs-tts-panels{width:100%}
-  .bs-settings-dialog{width:calc(100vw - 16px);max-height:88vh}
-  .bs-settings-tabs{padding:0 12px 8px}
-  .bs-settings-body{padding:10px 12px}
   .bs-tts-speed span{display:none}
   .bs-tts-voice{max-width:96px}
   .bs-row-open{padding:8px 40px 8px 8px;gap:10px}
@@ -452,10 +473,6 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-card:hover .bs-more,.bs-more:focus-visible{opacity:1}
 .bs-more:hover{background:rgba(34,38,46,.88)}
 .bs-more:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.bs-cover-menu{position:absolute;left:8px;right:8px;bottom:42px;z-index:8;min-width:0;padding:4px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-overlay);box-shadow:0 16px 40px -18px rgba(0,0,0,.55)}
-.bs-cover-menu button{display:block;width:100%;padding:7px 9px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.4;text-align:left;cursor:pointer;white-space:nowrap}
-.bs-cover-menu button:hover{background:var(--dsw-alias-bg-layer-2)}
-.bs-cover-menu button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
 .bs-list{display:flex;flex-direction:column;gap:4px;width:100%;min-width:0;margin:0}
 .bs-row{position:relative;display:flex;align-items:center;gap:0;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l1);border-radius:8px}
 .bs-row:hover{background:var(--dsw-alias-bg-layer-1)}
@@ -473,12 +490,6 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-row:hover .bs-row-more,.bs-row-more:focus-visible{opacity:1}
 .bs-row-more:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .bs-row-more:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.bs-row-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:9;display:flex;flex-direction:column;min-width:132px;padding:4px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-overlay);box-shadow:0 16px 40px -18px rgba(0,0,0,.55)}
-.bs-row-menu-up{top:auto;bottom:calc(100% + 4px)}
-.bs-row-menu button{display:block;width:100%;padding:7px 9px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.4;text-align:left;cursor:pointer;white-space:nowrap}
-.bs-row-menu button:hover{background:var(--dsw-alias-bg-layer-2)}
-.bs-row-menu button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
-.bs-row-menu .bs-row-menu-danger{color:var(--dsw-alias-state-error-primary)}
 .bs-row-confirming{flex-wrap:wrap;padding:10px;gap:12px;background:var(--dsw-alias-bg-layer-1);border-bottom-color:transparent}
 .bs-row-confirming .bs-row-sub{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .bs-row-confirm-actions{display:flex;align-items:center;gap:6px;flex:none}
@@ -553,7 +564,7 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
   backdrop-filter:var(--dsw-menu-backdrop-filter);
   box-shadow:var(--dsw-elevation-prominent);
 }
-.bs-selection-menu,.bs-cover-menu,.bs-row-menu{
+.bs-selection-menu{
   border:0;
   border-radius:var(--dsw-radius-md);
   --dsw-elevation-stroke-color:var(--dsw-alias-border-l1);
@@ -562,12 +573,8 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
   backdrop-filter:var(--dsw-menu-backdrop-filter);
   box-shadow:var(--dsw-elevation-prominent);
 }
-.bs-settings-tab{border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary)}
-.bs-settings-tab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.bs-settings-tab[aria-selected="true"]{background:var(--dsw-specific-sidebar-nav-item-active);border-color:transparent;color:var(--dsw-alias-label-primary)}
 .bs-settings-hint,.bs-apple-hint,.bs-audiobook-hint,.bs-tag-section-title{color:var(--dsw-alias-label-tertiary)}
 .bs-setting-label,.bs-tts-field{color:var(--dsw-alias-label-secondary)}
-.bs-cover-menu button:hover,.bs-row-menu button:hover,.bs-selection-item:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .bs-settings-body .bs-setting-select,.bs-settings-body .bs-setting-input,
 .bs-tts-settings .bs-tts-select,.bs-tts-settings .bs-tts-input,
 .bs-reader-settings select,.bs-reader-settings input,
@@ -592,11 +599,373 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-button-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);filter:none}
 .bs-audiobook-item{background:var(--dsw-alias-bg-module-platform);border-color:transparent}
 
+/* Only override tokens inside a pinned shelf or reader. Host menus and other
+   panels retain the live DSH theme, including when two readers are mounted. */
+.bs-root[data-bs-theme]:not([data-bs-theme="auto"]){
+  --dsw-alias-bg-layer-1:color-mix(in srgb,var(--dsw-alias-label-primary) 4%,var(--dsw-alias-bg-base));
+  --dsw-alias-bg-module-platform:var(--dsw-alias-bg-layer-1);
+  --dsw-alias-bg-overlay:var(--dsw-alias-bg-layer-2);
+  --dsw-specific-menu:var(--dsw-alias-bg-layer-2);
+  --dsw-alias-bg-mask-1:rgba(12,14,18,.34);
+  --dsw-alias-label-tertiary:var(--dsw-alias-label-secondary);
+  --dsw-alias-label-primary-foreground:var(--dsw-alias-bg-base);
+  --dsw-alias-border-l2:var(--dsw-alias-border-l1);
+  --dsw-alias-border-l3:color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);
+  --dsw-alias-border-l4:var(--dsw-alias-border-l3);
+  --dsw-alias-interactive-bg-hover:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);
+  --dsw-specific-sidebar-nav-item-active:color-mix(in srgb,var(--dsw-alias-label-primary) 11%,transparent);
+  --dsw-alias-button-primary-fill:var(--dsw-alias-brand-primary);
+  --dsw-alias-button-primary-hover:color-mix(in srgb,var(--dsw-alias-brand-primary) 80%,var(--dsw-alias-label-primary));
+  --dsw-alias-state-business-primary:var(--dsw-alias-brand-primary);
+  --dsw-elevation-prominent:0 0 0 1px var(--dsw-alias-border-l1),0 18px 56px -14px rgba(0,0,0,.36);
+  accent-color:var(--dsw-alias-brand-primary);
+}
+.bs-theme-section{flex:none;min-width:0;padding:5px 2px 9px;container-type:inline-size}
+.bs-theme-section+.bs-theme-section{padding-top:16px;border-top:1px solid var(--dsw-alias-border-l1)}
+.bs-theme-heading{font:inherit;font-size:13px;line-height:1.45;font-weight:600;margin:0 0 11px}
+.bs-theme-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.bs-theme-choice{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;border:0;padding:0;background:none;cursor:pointer;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1.35}
+.bs-theme-preview{display:flex;align-items:center;justify-content:center;position:relative;width:100%;height:72px;border-radius:11px;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 15%,transparent);transition:box-shadow .15s ease}
+.bs-theme-choice:hover .bs-theme-preview{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 42%,transparent)}
+.bs-theme-choice[aria-pressed="true"]{color:var(--dsw-alias-label-primary);font-weight:600}
+.bs-theme-choice[aria-pressed="true"] .bs-theme-preview{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.bs-theme-choice:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:5px;border-radius:10px}
+.bs-theme-check{display:grid;place-items:center;position:absolute;right:5px;top:5px;width:15px;height:15px;border-radius:50%;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}
+.bs-theme-sample{font:normal 28px/1 'Iowan Old Style',Georgia,'Songti SC',serif;letter-spacing:-.04em}
+.bs-theme-excerpt{margin:14px 0 0;padding:15px 20px;border-radius:11px;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 12%,transparent);text-wrap:pretty}
+.bs-theme-choice[data-choice="auto"] .bs-theme-preview::before{content:"";position:absolute;top:7px;left:7px;width:11px;height:11px;border:1px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%);opacity:.65}
+.bs-theme-note{margin:10px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
+.bs-reader-settings .bs-theme-section{padding:8px 5px 14px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.bs-reader-settings .bs-theme-section:last-child{border:0;padding-bottom:4px}
+.bs-reader-settings .bs-theme-heading{font-size:12px}
+@container (max-width:560px){
+  .bs-theme-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .bs-theme-preview{height:56px}
+  .bs-theme-sample{font-size:24px}
+  .bs-theme-choice{font-size:11.5px}
+}
+.bs-pdf-scroll[data-tint] .bs-pdf-page,.bs-pdf-scroll[data-tint] .bs-pdf-placeholder{isolation:isolate;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-secondary)}
+.bs-pdf-scroll[data-tint="light"] .bs-pdf-canvas{mix-blend-mode:multiply}
+.bs-pdf-scroll[data-tint="dark"] .bs-pdf-canvas{mix-blend-mode:screen;filter:invert(1) hue-rotate(180deg) brightness(.86)}
+/* EPUB quick controls. Keep the preview at the same height while dragging
+   so that the track never moves under the pointer. */
+.bs-reader-settings.bs-type-panel{width:min(368px,calc(100% - 28px));padding:0;display:flex;flex-direction:column;overflow:hidden;background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-base));border-radius:18px}
+.bs-type-panel .bs-settings-head{flex:none;margin:0;padding:10px 12px 6px 17px;border:none}
+.bs-type-panel .bs-settings-title{font-size:14px;flex:1}
+.bs-type-reset{background:none;border:0;padding:6px;color:var(--dsw-alias-brand-primary);font:inherit;font-size:12px;cursor:pointer}
+.bs-type-reset:disabled{color:var(--dsw-alias-label-tertiary);opacity:.62;cursor:default}
+.bs-type-controls{overflow:auto;overscroll-behavior:contain;padding:0 16px 14px;scrollbar-width:thin;min-height:0}
+.bs-type-specimen{flex:none;display:flex;align-items:center;margin:2px 14px 6px;height:94px;overflow:hidden;border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1)}
+.bs-type-specimen p{margin:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;overflow-wrap:anywhere;text-align:start}
+.bs-type-picker{border-bottom:1px solid var(--dsw-alias-border-l1)}
+.bs-type-picker summary{display:flex;align-items:center;min-height:43px;gap:10px;font-size:13px;cursor:pointer;list-style:none}
+.bs-type-picker summary::-webkit-details-marker{display:none}
+.bs-type-picker summary span{flex:1;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+.bs-type-picker summary svg{flex:none;color:var(--dsw-alias-label-secondary)}
+.bs-type-picker[open] summary svg{transform:rotate(90deg)}
+.bs-font-search{display:flex;align-items:center;gap:6px;padding:0 9px;background:var(--dsw-alias-bg-layer-1);border-radius:9px;box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary)}
+.bs-font-search:focus-within{box-shadow:inset 0 0 0 1.5px var(--dsw-alias-brand-primary)}
+.bs-type-panel .bs-font-search input{flex:1;min-width:0;border:0;padding:8px 0;outline:none;background:transparent;font:inherit;font-size:13px}
+.bs-font-list{max-height:clamp(118px,25vh,230px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:7px 0}
+.bs-font-choice{display:flex;align-items:center;gap:9px;width:100%;min-height:38px;cursor:pointer;background:none;border:0;border-radius:8px;padding:5px 9px;color:inherit;font:inherit;font-size:13px;text-align:left}
+.bs-font-choice:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.bs-font-choice[aria-pressed="true"]{background:var(--dsw-specific-sidebar-nav-item-active)}
+.bs-font-choice span:first-child{flex:none;font-size:17px;width:57px;white-space:nowrap}
+.bs-font-choice span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bs-font-choice svg{flex:none;color:var(--dsw-alias-brand-primary)}
+.bs-type-panel .bs-font-actions{justify-content:center}
+.bs-type-panel .bs-type-styles{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-bottom:4px}
+.bs-type-styles label{min-width:0}
+.bs-type-scale{padding-top:10px}
+.bs-type-caption{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;line-height:1.4;gap:8px}
+.bs-type-caption span{font-size:12px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+.bs-type-track{display:flex;align-items:center;gap:10px;margin:1px -4px 0}
+.bs-type-step{display:grid;place-items:center;flex:none;color:var(--dsw-alias-label-primary);background:none;border:none;width:32px;height:32px;border-radius:8px;cursor:pointer;padding:0;font:500 14px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+.bs-type-step:last-child{font-size:23px}
+.bs-type-step:disabled{opacity:.35;cursor:default}
+.bs-type-step:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+.bs-type-panel .bs-type-track input[type="range"]{appearance:none;padding:0;flex:1;min-width:0;margin:0;height:28px;background:transparent;border:0;box-shadow:none;cursor:pointer;touch-action:pan-y}
+.bs-type-track input::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:linear-gradient(to right,var(--dsw-alias-brand-primary) var(--bs-fill),color-mix(in srgb,currentColor 14%,transparent) var(--bs-fill))}
+.bs-type-track input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;margin-top:-6.5px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.1),0 1px 5px rgba(0,0,0,.23)}
+.bs-type-track input::-moz-range-track{height:5px;border-radius:5px;background:color-mix(in srgb,currentColor 14%,transparent)}
+.bs-type-track input::-moz-range-progress{height:5px;background:var(--dsw-alias-brand-primary);border-radius:5px}
+.bs-type-track input::-moz-range-thumb{width:18px;height:18px;background:white;border:1px solid rgba(0,0,0,.15);border-radius:50%}
+.bs-type-panel :is(.bs-type-reset,.bs-type-step,summary,.bs-font-choice,.bs-type-track input):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.bs-type-controls>.bs-setting-row{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 0 12px}
+.bs-type-controls>.bs-setting-row>.bs-setting-label{font-size:13px;color:inherit}
+.bs-type-panel .bs-segmented{gap:0;padding:3px;border-radius:9px;background:var(--dsw-alias-interactive-bg-hover)}
+.bs-type-panel .bs-segment{border:0;padding:5px 10px}
+.bs-type-panel .bs-segment[aria-pressed="true"]{background:var(--dsw-alias-bg-base);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.bs-type-panel .bs-theme-section{border-top:1px solid var(--dsw-alias-border-l1);padding:10px 3px 5px}
+.bs-type-panel .bs-theme-options{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:10px}
+.bs-type-panel .bs-theme-preview{height:38px;border-radius:9px}
+.bs-type-panel .bs-theme-sample{font-size:18px}
+.bs-type-panel .bs-theme-choice[data-choice="auto"] .bs-theme-preview::before{width:7px;height:7px;left:3px;top:3px}
+@media(max-height:540px){.bs-type-specimen{display:none}}
+/* The tab strip stays in place when switching between short and long forms. */
+.bs-apple-dialog.bs-settings-dialog{
+  --pref-pad:22px;--pref-top:max(calc(var(--bs-top-clearance) + 10px),calc(50% - 278px));
+  top:var(--pref-top);transform:translateX(-50%);width:min(600px,calc(100% - 20px));overflow:hidden;
+  max-height:min(614px,calc(100% - var(--pref-top) - 14px));background:var(--dsw-alias-bg-layer-2);
+  color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45
+}
+.bs-settings-dialog .bs-apple-head,.bs-tag-window .bs-apple-head{padding:17px var(--pref-pad) 8px}
+.bs-settings-dialog .bs-apple-title,.bs-tag-window .bs-apple-title{font-size:18px;letter-spacing:-.02em}
+.bs-settings-tabs{flex:none;display:flex;gap:6px;padding:0 var(--pref-pad);box-shadow:0 1px 0 var(--dsw-alias-border-l1)}
+.bs-settings-tab{display:flex;position:relative;align-items:center;justify-content:center;gap:7px;flex:1;min-width:0;min-height:42px;padding:0 4px;font:inherit;cursor:pointer;border:0;background:transparent;color:var(--dsw-alias-label-secondary)}
+.bs-settings-tab:hover{color:var(--dsw-alias-label-primary)}
+.bs-settings-tab[aria-selected=true]{font-weight:600;color:var(--dsw-alias-brand-primary)}
+.bs-settings-tab[aria-selected=true]::after{content:"";position:absolute;bottom:-1px;left:6px;right:6px;background:currentColor;height:2px;border-radius:4px}
+.bs-settings-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:18px var(--pref-pad) 22px}
+.bs-pref-group,.bs-settings-cache{background:var(--dsw-alias-bg-base);box-shadow:0 0 0 1px var(--dsw-alias-border-l1);padding:1px 15px;border-radius:14px}
+.bs-pref-caption,.bs-settings-cache,.bs-settings-dialog .bs-setting-toggle,.bs-settings-dialog .bs-setting-row,.bs-settings-dialog .bs-tts-field{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;min-width:0;color:inherit;font:inherit}
+.bs-pref-caption{margin-bottom:9px}
+.bs-pref-caption h3{font:inherit;font-weight:600;margin:0}
+.bs-pref-caption .bs-type-reset{padding:3px 0 3px 8px}
+.bs-pref-reading .bs-type-specimen{margin:0 0 14px;height:96px;background:var(--dsw-alias-bg-base);border-radius:14px}
+.bs-pref-reading .bs-type-specimen p{width:100%;text-wrap:balance;white-space:pre-line}
+.bs-settings-dialog .bs-setting-row,.bs-settings-dialog .bs-setting-toggle,.bs-settings-dialog .bs-tts-field{min-height:46px;padding:6px 0}
+.bs-settings-dialog .bs-setting-label{color:inherit;font:inherit;flex:none}
+.bs-settings-dialog :is(.bs-pref-group,.bs-voice-options) :is(select,input:not([type=checkbox],[type=range])){
+  width:62%;min-width:0;max-width:100%;border:1px solid transparent;box-shadow:none;background-color:var(--dsw-alias-bg-layer-1);color:inherit;border-radius:8px;min-height:31px;padding-block:5px;padding-left:10px;font:inherit;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.bs-settings-dialog .bs-pref-group select:hover{background-color:var(--dsw-alias-interactive-bg-hover)}
+.bs-settings-dialog :is(button,input,select,summary):focus-visible,.bs-tag-dialog :is(input,button):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.bs-pref-font{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px}
+.bs-pref-font .bs-setting-row{display:grid;grid-template-columns:86px minmax(0,1fr)}
+.bs-settings-dialog .bs-pref-font .bs-setting-row select{width:100%}
+.bs-pref-font .bs-text-button{font:inherit;font-size:12px;padding:6px 1px;color:var(--dsw-alias-brand-primary);border:none}
+.bs-pref-font .bs-font-status{grid-column:1/-1;margin:0 0 9px}
+.bs-pref-reading .bs-type-styles{gap:28px;padding:0}
+.bs-pref-reading .bs-type-styles .bs-setting-row:first-child .bs-setting-select{width:calc(100% - 96px)}
+.bs-pref-group>.bs-type-styles,.bs-pref-group>.bs-type-scale,.bs-pref-group>.bs-setting-row:last-child,.bs-pref-speech .bs-tts-field:not(:first-child),.bs-voice-options{border-top:1px solid var(--dsw-alias-border-l1)}
+.bs-pref-reading .bs-type-scale{display:grid;align-items:center;grid-template-columns:96px 1fr 62px;padding:6px 0;min-height:46px}
+.bs-pref-reading .bs-type-caption{display:contents}
+.bs-pref-reading .bs-type-caption span{grid-column:3;grid-row:1;text-align:right}
+.bs-pref-reading .bs-type-track{grid-row:1;grid-column:2;min-width:0;margin:0}
+.bs-pref-reading .bs-segment{min-width:76px;font-size:12px}
+.bs-settings-body .bs-settings-hint,.bs-settings-dialog .bs-theme-note{font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);margin:10px 2px 0;overflow-wrap:anywhere}
+.bs-settings-dialog .bs-theme-section{padding:2px 4px 16px}
+.bs-settings-dialog .bs-theme-section+.bs-theme-section{padding-block:17px 0}
+.bs-settings-dialog .bs-theme-preview{height:62px;border-radius:12px}
+.bs-settings-dialog .bs-theme-options{grid-template-columns:repeat(6,minmax(0,1fr));gap:13px}
+.bs-settings-dialog .bs-theme-heading{margin-bottom:14px}
+.bs-settings-dialog .bs-theme-excerpt{margin-top:16px;white-space:pre-line;text-wrap:balance}
+.bs-settings-dialog .bs-theme-sample{font-size:24px}
+.bs-pref-connections,.bs-pref-speech{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.bs-pref-connections .bs-pref-group .bs-settings-hint,.bs-pref-speech .bs-settings-hint{margin:0 0 9px}
+.bs-pref-connections .bs-setting-toggle input{flex:none;appearance:none;width:36px;height:22px;border:0;background:color-mix(in srgb,currentColor 20%,transparent);color:inherit;border-radius:22px;padding:2px;cursor:pointer}
+.bs-pref-connections .bs-setting-toggle input:checked{background:var(--dsw-alias-brand-primary)}
+.bs-pref-connections .bs-setting-toggle input::after{content:"";display:block;width:18px;height:18px;border-radius:50%;background:var(--dsw-alias-label-primary-foreground,#fff);box-shadow:0 1px 4px #0003}
+.bs-pref-connections .bs-setting-toggle input:checked::after{transform:translateX(14px)}
+.bs-pref-speech .bs-local-status{padding:9px 0 6px;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px}
+.bs-pref-speech .bs-local-status .bs-settings-hint{margin:0;flex-basis:auto}
+.bs-pref-speech .bs-local-voice{width:62%;min-width:0;flex-wrap:wrap}
+.bs-pref-speech .bs-local-voice input{flex:1 1 110px}
+.bs-pref-speech .bs-tts-field:has(.bs-local-voice){display:grid;grid-template-columns:1fr 62%}
+.bs-pref-speech .bs-tts-field .bs-local-voice,.bs-pref-speech .bs-tts-field .bs-local-voice~*{width:100%;grid-column:2}
+.bs-voice-options{width:100%}
+.bs-voice-options summary{display:flex;align-items:center;justify-content:space-between;min-height:42px;cursor:pointer}
+.bs-voice-options[open] summary svg{transform:rotate(90deg)}
+.bs-settings-cache{padding-block:11px}
+.bs-settings-cache span{display:block;color:var(--dsw-alias-label-secondary);margin-top:2px;font-size:12px}
+.bs-settings-foot{display:flex;align-items:center;flex-wrap:wrap;gap:9px;flex:none;padding:12px var(--pref-pad);border-top:1px solid var(--dsw-alias-border-l1);max-height:35%;overflow:auto}
+.bs-settings-foot p{flex:1 1 170px;overflow-wrap:anywhere}
+.bs-settings-actions{display:flex;gap:8px;margin-left:auto}
+.bs-settings-actions button{min-width:78px}
+@container bookshelf (max-width:540px){
+  .bs-apple-dialog.bs-settings-dialog{--pref-pad:14px;--pref-top:max(calc(var(--bs-top-clearance) + 10px),calc(50% - 334px));max-height:min(682px,calc(100% - var(--pref-top) - 12px))}
+  .bs-settings-tab{font-size:12px;gap:4px}
+  .bs-settings-tab svg{display:none}
+  .bs-settings-dialog .bs-theme-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .bs-settings-dialog .bs-theme-preview{height:45px}
+  .bs-pref-group,.bs-settings-cache{padding-inline:11px}
+  .bs-pref-reading .bs-type-scale{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+  .bs-pref-reading .bs-type-caption{display:flex}
+  .bs-pref-reading .bs-type-styles{gap:10px}
+  .bs-pref-reading .bs-type-styles .bs-setting-row{display:flex;align-items:stretch;flex-direction:column;gap:3px}
+  .bs-pref-reading .bs-type-styles .bs-setting-row .bs-setting-select,.bs-pref-reading .bs-type-styles .bs-setting-row:first-child .bs-setting-select{width:100%}
+  .bs-pref-font .bs-setting-row{grid-template-columns:auto minmax(0,1fr)}
+  .bs-pref-font{gap:0 6px}
+  .bs-settings-dialog .bs-tts-field,.bs-pref-connections .bs-setting-row{flex-direction:column;align-items:stretch;gap:4px}
+  .bs-settings-dialog .bs-pref-group :is(.bs-tts-field,.bs-setting-row) :is(input:not([type=checkbox]),select){width:100%}
+  .bs-pref-speech .bs-tts-field:has(.bs-local-voice){display:flex}
+  .bs-pref-reading .bs-segment{min-width:0}
+}
+
+
+
+/* Shelf actions and menus */
+.bs-header{align-items:center}
+.bs-header-actions{gap:6px}
+.bs-root .bs-header-actions>.bs-icon-button{height:34px;width:34px;border-radius:50%;color:var(--dsw-alias-label-secondary)}
+.bs-header-actions>.bs-icon-button:is(:hover,[aria-expanded=true]){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.bs-header-actions .bs-button,.bs-apple-dialog .bs-button,.bs-discussion-actions .bs-button{border-radius:999px;min-height:34px;padding-inline:14px}
+.bs-import-trigger[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.bs-header-actions .bs-import-trigger{padding-right:11px}
+.bs-tabs{padding-bottom:4px}
+.bs-tab{padding:6px 12px;font-size:12px;background:var(--dsw-alias-bg-layer-1);border-color:transparent}
+.bs-tab-count{font-size:11px}
+.bs-tab[aria-pressed=true]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-color:transparent;color:var(--dsw-alias-brand-primary);font-weight:600}
+.bs-shelf-tools{border-bottom:none;padding-block:10px 16px}
+.bs-search,.bs-apple-search,.bs-sort-select,.bs-layout-toggle{border-radius:11px;background-color:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l1)}
+.bs-search,.bs-apple-search{height:34px;padding-inline:11px}
+.bs-sort-select{height:34px;padding-left:11px;font-size:12px}
+.bs-layout-button{height:28px;width:31px;border-radius:8px}
+.bs-layout-button[aria-pressed=true]{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 1px 4px #0002}
+.bs-root :is(.bs-more,.bs-delete,.bs-row-more){width:29px;height:29px;border-radius:50%}
+.bs-more[aria-expanded=true],.bs-row-more[aria-expanded=true]{opacity:1}
+.bs-row-more[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover)}
+.bs-cover-wrap:has(.bs-cover-menu),.bs-row-actions:has(.bs-row-menu){z-index:10}
+.bs-cover-menu,.bs-row-menu,.bs-import-menu,.bs-tag-filter-panel{
+  position:absolute;z-index:12;display:flex;flex-direction:column;gap:2px;width:184px;padding:6px;overflow:auto;overscroll-behavior:contain;
+  background:var(--dsw-specific-menu,var(--dsw-alias-bg-overlay));border:1px solid var(--dsw-alias-border-l1);border-radius:16px;
+  box-shadow:0 3px 8px -2px #0001,0 16px 32px -10px #0003;backdrop-filter:var(--dsw-menu-backdrop-filter,blur(24px))
+}
+.bs-import-menu{width:300px}
+.bs-root [role=menuitem]{display:flex;align-items:center;gap:11px;width:100%;flex:none;padding:9px 11px;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:1.4;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.bs-root [role=menuitem] svg{flex:none;color:var(--dsw-alias-label-secondary)}
+.bs-root [role=menuitem]:is(:hover,:focus-visible){background:var(--dsw-alias-interactive-bg-hover);outline:none}
+.bs-root [role=menu] [role=separator]{margin:3px 9px;flex:0 0 1px;background:var(--dsw-alias-border-l1)}
+.bs-root .bs-row-menu-danger,.bs-root .bs-row-menu-danger svg{color:var(--dsw-alias-state-error-primary,#ce4545)}
+.bs-root .bs-row-menu-danger:is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 10%,transparent)}
+.bs-import-menu-info strong{font-size:13px}
+.bs-import-menu-info span{font-size:12px}
+.bs-confirm,.bs-row-confirming{border-radius:12px}
+.bs-confirm{gap:14px;backdrop-filter:blur(6px)}
+.bs-confirm-button,.bs-row-confirm-button{border-radius:999px;min-height:30px;font-size:12px}
+.bs-confirm-button.danger,.bs-row-confirm-button.danger{background:var(--dsw-alias-state-error-primary,#b93a3a);color:white}
+.bs-apple-dialog,.bs-discussion-dialog{max-width:calc(100% - 20px);max-height:calc(100% - 28px);border-radius:20px;box-shadow:var(--dsw-elevation-prominent)}
+.bs-apple-dialog{overflow:auto;overscroll-behavior:contain}
+.bs-apple-head{padding:18px 18px 14px;align-items:center}
+.bs-apple-title{font-size:16px;letter-spacing:-.01em}
+.bs-apple-head .bs-icon-button,.bs-reader :is(.bs-settings-head,.bs-bookmarks-panel-title) .bs-icon-button{background:var(--dsw-alias-interactive-bg-hover);border-radius:50%}
+.bs-apple-hint,.bs-audiobook-hint,.bs-rename-label,.bs-tag-section-title,.bs-apple-sub{font-size:12px;line-height:1.55}
+.bs-apple-foot{padding-block:12px;flex-wrap:wrap}
+.bs-apple-dialog .bs-rename-input,.bs-apple-dialog .bs-setting-select,.bs-apple-dialog .bs-setting-input,.bs-audiobook-item,.bs-apple-notice,.bs-guide-shortcut kbd{border-radius:10px}
+.bs-apple-dialog .bs-rename-input{min-width:0;min-height:34px;background:var(--dsw-alias-bg-base)}
+.bs-apple-row{border-radius:11px;border-bottom-color:transparent}
+.bs-apple-row:hover,.bs-tag-manage-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
+@supports (appearance:base-select){
+  .bs-root select,.bs-root select::picker(select){appearance:base-select}
+  .bs-root select{background-image:none;padding-right:10px;align-items:center;gap:7px}
+  .bs-root select::picker-icon{font-size:10px;color:var(--dsw-alias-label-secondary)}
+  .bs-root select::picker(select){padding:5px;margin-block:5px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:14px;box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary);max-height:min(340px,55vh);min-width:148px}
+  .bs-root option{padding:8px 10px;border-radius:9px;font:inherit;font-size:13px}
+  .bs-root option:is(:hover,:focus-visible){background:var(--dsw-alias-interactive-bg-hover)}
+  .bs-root option:checked{color:var(--dsw-alias-brand-primary);font-weight:600}
+}
+@container bookshelf (max-width:540px){
+  .bs-header{gap:10px;padding-inline:12px;padding-bottom:12px}
+  .bs-header-actions{gap:3px}
+  .bs-header-actions .bs-apple-button{padding-inline:9px}
+  .bs-search{padding-inline:7px}
+  .bs-sort-select{max-width:110px}
+  .bs-apple-foot,.bs-apple-head{padding:12px}
+  .bs-apple-dialog .bs-button{padding-inline:10px}
+  .bs-row-confirming{flex-wrap:wrap}
+  .bs-row-confirm-actions{margin-left:auto}
+}
+
+
+
+/* Reader chrome never changes the page box while fading. */
+.bs-reader-bar{border-color:transparent;padding-inline:12px}
+.bs-reader-title-wrap{text-align:center}
+.bs-reader-bar .bs-icon-button,.bs-page-nav .bs-icon-button{border-radius:50%}
+.bs-reader-bar .bs-icon-button[aria-pressed=true]{color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-interactive-bg-hover)}
+.bs-reader-bar .bs-icon-button[aria-pressed=true]:has(svg){box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1)}
+@container bookshelf (min-width:721px){
+  .bs-reader-bar{grid-template-columns:minmax(0,1fr) minmax(0,36%) minmax(0,1fr)}
+  .bs-reader-controls{min-width:0;overflow-x:auto;justify-content:safe flex-end;scrollbar-width:none}
+  .bs-reader-controls>*{flex:none}
+  .bs-reader-bar:has(.bs-pdf-tools){grid-template-columns:1fr minmax(0,24%) 1fr}
+}
+.bs-reader-focus:not(:fullscreen){padding-top:var(--bs-top-clearance)}
+.bs-reader>.bs-popover-backdrop{top:calc(var(--bs-popover-top) - 8px);z-index:10}
+.bs-reader :is(.bs-bookmarks-panel,.bs-reader-settings,.bs-annotation-menu){z-index:11}
+.bs-reader-focus :is(.bs-epub-toc,.bs-toc-shade){display:none}
+.bs-toc-shade{display:none}
+@container bookshelf (max-width:720px){
+  .bs-epub-toc{width:min(86%,290px);padding-top:10px}
+  .bs-toc-shade{display:block;position:absolute;inset:0;background:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);z-index:3}
+}
+.bs-pdf-fit{display:flex;gap:4px;border-radius:11px;padding:3px;margin-block:8px;background:var(--dsw-alias-interactive-bg-hover)}
+.bs-pdf-fit .bs-text-button{flex:1;border:0;border-radius:9px}
+.bs-pdf-fit .bs-text-button[aria-pressed=true]{background:var(--dsw-alias-bg-base);box-shadow:0 1px 3px #0002}
+@container bookshelf (max-width:910px){
+  .bs-reader-bar:has(.bs-pdf-tools) .bs-divider{display:none}
+  .bs-reader-bar:has(.bs-pdf-tools) .bs-reader-controls{gap:1px}
+}
+@container bookshelf (max-width:395px){
+  .bs-reader-bar .bs-divider,.bs-pdf-tools .bs-control-label{display:none}
+  .bs-reader-controls{gap:0}
+}
+.bs-page-nav{display:flex;align-items:center;justify-content:center;gap:4px;flex:0 0 32px;font-variant-numeric:tabular-nums}
+.bs-page-nav .bs-percent{position:absolute;right:15px}
+.bs-page-number{border:none;border-radius:20px;background:transparent;cursor:pointer;min-width:66px;font:inherit;font-size:12px;line-height:28px;padding-inline:11px;font-variant-numeric:tabular-nums}
+.bs-page-number:hover,.bs-page-number[aria-expanded=true]{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
+.bs-page-number:focus-visible,.bs-page-jump input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary)}
+.bs-page-jump,.bs-seek-preview{position:absolute;z-index:13;bottom:50px;left:50%;transform:translateX(-50%);background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:16px;box-shadow:0 10px 34px -12px #0004,0 2px 6px #0001;color:var(--dsw-alias-label-primary);white-space:nowrap;font-size:13px}
+.bs-page-jump{width:max-content;display:flex;align-items:center;justify-content:center;gap:10px;max-width:calc(100% - 16px);flex-wrap:wrap;padding:12px 10px 12px 16px}
+.bs-page-jump input{width:76px;padding:7px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;margin-left:12px;color:inherit;background:var(--dsw-alias-bg-base);font:inherit}
+.bs-page-jump span{color:var(--dsw-alias-label-secondary)}
+.bs-page-jump .bs-button{color:var(--dsw-alias-brand-primary)}
+.bs-seek-preview{bottom:17px;padding:6px 11px;pointer-events:none;font-variant-numeric:tabular-nums}
+.bs-progress:not(:hover,:focus-visible,:has(output)) :is(.bs-progress-fill,.bs-progress-thumb),.bs-progress:not(:hover,:focus-visible,:has(output))::before{opacity:.32;height:2px;top:6px}
+.bs-progress:not(:hover,:focus-visible,:has(output)) .bs-progress-thumb{opacity:0}
+.bs-reader .bs-tts-overlay{bottom:50px;max-height:calc(100% - var(--bs-popover-top) - 56px)}
+.bs-tts-panels{min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px}
+.bs-tts-settings{padding:14px;gap:12px}
+.bs-tts-settings .bs-tts-field{flex:1 1 140px;min-width:0;font-size:12px;gap:6px}
+.bs-tts-settings :is(select,input){max-width:100%;min-height:30px}
+.bs-tts-dock :is(.bs-button,.bs-tts-select),.bs-tts-settings .bs-button{border-radius:20px}
+.bs-tts-dock .bs-tts-voice{display:block;text-overflow:ellipsis}
+.bs-tts-dock .bs-icon-button{border-radius:50%}
+.bs-tts-dock .bs-icon-button:first-child{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.bs-selection-menu{max-height:calc(100% - 16px);overflow:auto;overscroll-behavior:contain;padding:6px}
+.bs-selection-menu>*{flex:none}
+.bs-selection-preview{font-size:12px;padding:6px 10px 8px}
+.bs-root .bs-selection-item:disabled{color:var(--dsw-alias-label-secondary);opacity:.5;cursor:default}
+@container bookshelf (max-width:420px){
+  .bs-tts-dock{gap:1px}
+  .bs-tts-dock .bs-tts-status{display:none}
+  .bs-tts-dock .bs-tts-voice{flex:0 1 auto;min-width:0}
+  .bs-tts-dock .bs-tts-voice::after{content:attr(aria-label);font-size:12px}
+  .bs-tts-dock .bs-tts-voice{font-size:0}
+  .bs-page-jump{gap:6px;padding:9px}
+  .bs-page-jump input{width:62px;margin-left:6px;padding:7px 4px}
+  .bs-page-jump .bs-button{padding-inline:9px}
+}
+.bs-reader .bs-bookmarks-panel{max-width:calc(100% - 32px);max-height:calc(100% - var(--bs-popover-top) - 16px)}
+.bs-reader :is(.bs-reader-settings,.bs-annotation-menu,.bs-bookmarks-panel,.bs-tts-settings,.bs-selection-menu){border-radius:16px;background:var(--dsw-alias-bg-overlay);box-shadow:0 0 0 1px var(--dsw-alias-border-l1),0 14px 40px -12px rgba(0,0,0,.21)}
+.bs-reader .bs-annotation-menu{max-width:calc(100% - 28px);padding:14px;gap:11px}
+.bs-annotation-tabs,.bs-aside-tabs{background:var(--dsw-alias-interactive-bg-hover);border:0;border-radius:11px;padding:3px;gap:1px}
+.bs-aside-tabs{margin:0 12px 8px}
+.bs-aside-tab,.bs-annotation-tab{padding:6px 4px;border-radius:8px}
+.bs-aside-tab[aria-selected=true],.bs-annotation-tab[aria-selected=true]{background:var(--dsw-alias-bg-base);box-shadow:0 1px 3px #0002}
+.bs-aside-scroll{padding:4px 12px 32px}
+.bs-toc-search{flex:none;margin:0 12px 6px}
+.bs-reading-search,.bs-reading-sort{height:30px;border-radius:9px;padding-inline:9px;font-size:12px}
+.bs-toc-label,.bs-bookmark-main,.bs-selection-item{font-size:13px;padding-block:7px;border-radius:9px}
+.bs-toc-label[aria-current=true]{background:var(--dsw-specific-sidebar-nav-item-active);color:var(--dsw-alias-brand-primary)}
+.bs-pdf-scroll[data-mode=single][data-swipe=true]{touch-action:pan-y pinch-zoom}
+@media (hover:hover) and (pointer:fine){
+  .bs-reader-bar:not(:hover,:has(:focus-visible,.bs-reader-controls [aria-expanded=true])) :is(.bs-reader-controls,.bs-reader-navigation,.bs-reader-sub),
+  .bs-page-nav:not(:hover,:focus-within)>.bs-icon-button,.bs-reader-focus:not(:has(.bs-page-nav:hover)) .bs-focus-controls:not(:hover,:has(:focus-visible)){
+    animation:bs-quiet .28s ease 2.6s forwards
+  }
+}
+@keyframes bs-quiet{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.bs-reader-bar *,.bs-page-nav>.bs-icon-button,.bs-reader .bs-focus-controls{animation-duration:0s!important}}
+
+
 
 `
 
     const READING_CSS = `
 @layer readerDefaults {
+html.bb-paged{touch-action:pan-y pinch-zoom;overscroll-behavior-x:none}
 html{font-family:var(--bb-font-family,'Iowan Old Style','Palatino Linotype','Songti SC','STSong','Noto Serif SC','Noto Serif CJK SC',serif);}
 :root{color-scheme:var(--bb-scheme,light);font-size:var(--bb-font-size,19px)!important}
 html,body{margin:0;padding:0;background:var(--bb-bg,transparent)}
@@ -604,7 +973,7 @@ body{max-width:var(--bb-max-width,46rem);margin:0 auto;padding:var(--bb-padding-
 html.bb-custom-font body{font-family:var(--bb-prose-font)!important}
 html.bb-custom-weight body{font-weight:var(--bb-font-weight)!important}
 html.bb-custom-italic body{font-style:italic!important}
-html.bb-custom-leading body{line-height:var(--bb-line-height)!important}
+html.bb-custom-leading body,html.bb-custom-leading body :is(p,li,blockquote,dd){line-height:var(--bb-line-height)!important}
 body > :first-child{margin-top:0}
 h1,h2,h3,h4,h5,h6{margin:1.55em 0 .65em;font-weight:600;line-height:1.35;text-align:left;text-wrap:balance}
 h1{font-size:1.6em}h2{font-size:1.34em}h3{font-size:1.16em}
@@ -648,7 +1017,19 @@ sup,sub{line-height:0}
       fill: { pageX: '8px', pageY: '28px', scrollX: '8px', scrollY: '36px', maxWidth: 'none' },
     }
 
-    const READER_LINE_HEIGHTS = { compact: 1.65, normal: 1.85, loose: 2.05 }
+    function marginPixels(value) {
+      return typeof value === 'number' ? value : parseInt((PAGE_MARGINS[value] || PAGE_MARGINS.standard).pageX, 10)
+    }
+
+    // A custom horizontal margin has the same geometry as the old presets
+    // at 8, 32 and 40px. Keep vertical padding modest on small screens.
+    function pageMargins(value) {
+      if (typeof value !== 'number') return PAGE_MARGINS[value] || PAGE_MARGINS.standard
+      const preset = Object.values(PAGE_MARGINS).find(margin => margin.pageX === value + 'px')
+      if (preset) return preset
+      const pageY = value < 32 ? 28 + (value - 8) / 3 : Math.min(40, 36 + (value - 32) / 2)
+      return { ...PAGE_MARGINS.standard, pageX: value + 'px', pageY: Math.round(pageY) + 'px' }
+    }
 
     const DEFAULT_READING_SETTINGS = {
       fontFamily: 'publisher',
@@ -711,7 +1092,8 @@ sup,sub{line-height:0}
       if (typeof document === 'undefined') return false
       if (document.body && document.body.hasAttribute('data-ds-dark-theme')) return true
       const root = document.documentElement
-      if (root && root.style && root.style.colorScheme === 'dark') return true
+      if (root?.style?.colorScheme === 'dark') return true
+      if (root?.style?.colorScheme === 'light') return false
       if (typeof matchMedia === 'function') {
         const media = matchMedia('(prefers-color-scheme: dark)')
         if (media && media.matches === true) return true
@@ -743,7 +1125,97 @@ sup,sub{line-height:0}
       }
     }
 
-    function readingPalette() {
+    // Appearance belongs to this device, like the shelf layout. Keep it out
+    // of legacy settings.theme stored in individual books and typography defaults.
+    const APPEARANCES = {
+      auto: { label: 'themeAuto' },
+      white: { label: 'themeWhite', scheme: 'light', bg: '#ffffff', fg: '#222326', muted: '#60636a', accent: '#315a91', codeBg: '#f4f5f7' },
+      paper: { label: 'themePaper', scheme: 'light', bg: '#f6ecd7', fg: '#3f3022', muted: '#725c44', accent: '#855124', codeBg: '#eee1c7' },
+      sage: { label: 'themeSage', scheme: 'light', bg: '#e2ecdf', fg: '#25392f', muted: '#506655', accent: '#275e49', codeBg: '#d5e3d3' },
+      graphite: { label: 'themeGraphite', scheme: 'dark', bg: '#303133', fg: '#e6e2da', muted: '#b9b8b4', accent: '#efd2a2', codeBg: '#3d3e40' },
+      midnight: { label: 'themeMidnight', scheme: 'dark', bg: '#10151f', fg: '#d1d9e6', muted: '#9fadc1', accent: '#a4c5fa', codeBg: '#1b2331' },
+    }
+
+    function themeProps(mode) {
+      const props = { 'data-bs-theme': mode }
+      if (mode === 'auto') return props
+      const palette = readingPalette(mode)
+      const dark = palette.scheme === 'dark'
+      props.style = {
+        colorScheme: palette.scheme,
+        '--dsw-alias-state-error-primary': dark ? '#ffa49b' : '#a42b2b',
+        '--dsw-alias-state-success-primary': dark ? '#96dcb3' : '#246645',
+      }
+      for (const [key, token] of Object.entries(DSH_ALIAS_PROBES)) props.style[token] = palette[key]
+      return props
+    }
+
+    function useAppearance(scope, choices = APPEARANCES) {
+      const key = 'bookshelf.appearance.' + scope + '.v1'
+      const read = () => {
+        try {
+          const value = localStorage.getItem(key)
+          if (Object.hasOwn(choices, value)) return value
+        } catch { /* Private window: retain the current choice in memory. */ }
+        return 'auto'
+      }
+      const [mode, setMode] = useState(read)
+      useEffect(() => {
+        const sync = event => {
+          if (event.key === key || event.key === null) setMode(read())
+        }
+        window.addEventListener('storage', sync)
+        return () => window.removeEventListener('storage', sync)
+      }, [key, choices])
+      return [mode, next => {
+        setMode(next)
+        try { localStorage.setItem(key, next) } catch {}
+      }]
+    }
+
+    function ThemeChoices({ t, scope, value, onChange, defaults, compact = false, mini = false }) {
+      // The auto swatch must still show DSH while its parent has a fixed theme.
+      const tick = useThemeTick()
+      const live = useMemo(() => readingPalette(), [tick])
+      const selectedPalette = value === 'auto' ? live : APPEARANCES[value]
+      const shelf = scope === 'shelf'
+      const label = t(shelf ? 'shelfTheme' : 'readingTheme')
+      return h('section', { className: 'bs-theme-section', 'data-scope': scope },
+        mini ? h('div', { className: 'bs-type-caption' }, label, h('span', null, t(APPEARANCES[value].label))) : null,
+        compact ? null : h('h3', { className: 'bs-theme-heading' }, label),
+        h('div', { className: 'bs-theme-options', role: 'group', 'aria-label': label },
+          Object.entries(APPEARANCES).map(([id, preset]) => {
+            const { bg, fg, accent } = id === 'auto' ? live : preset
+            const selected = value === id
+            return h('button', {
+              key: id, type: 'button', className: 'bs-theme-choice', 'data-choice': id,
+              'aria-pressed': selected, title: t(preset.label), 'aria-label': t(preset.label), onClick: () => onChange(id),
+            },
+            h('span', { className: 'bs-theme-preview', 'aria-hidden': true, style: { background: bg, color: fg } },
+              shelf
+                ? h('svg', { width: 44, height: 36, viewBox: '0 0 44 36', fill: 'currentColor' },
+                    h('rect', { x: 5, y: 7, width: 8, height: 23, rx: 1.5, opacity: .68 }),
+                    h('rect', { x: 15, y: 3, width: 9, height: 27, rx: 1.5, fill: accent }),
+                    h('path', { d: 'M17 8h5M17 10h5M7 26h4', stroke: bg, strokeWidth: 1.2 }),
+                    h('rect', { x: 25, y: 9, width: 8, height: 22, rx: 1.5, transform: 'rotate(-18 25 9)', opacity: .45 }),
+                    h('rect', { x: 2, y: 31, width: 40, height: 1.5, rx: .75, opacity: .3 }))
+                : h('span', { className: 'bs-theme-sample' }, 'Aa'),
+              selected && !mini ? h('span', { className: 'bs-theme-check' },
+                svgIcon(11, [h('path', { key: 'tick', d: 'M5 12l4.5 4.5L19 7', strokeWidth: 3 })])) : null),
+            mini ? null : t(preset.label))
+          })),
+        defaults ? h('p', {
+          className: 'bs-theme-excerpt',
+          style: { ...readingTypographyStyle(defaults), background: selectedPalette.bg, color: selectedPalette.fg },
+        }, t('themeExcerpt')) : null,
+        defaults ? h('p', { className: 'bs-theme-note' }, t('readingThemeHint')) : null)
+    }
+
+    function readingPalette(mode = 'auto') {
+      if (mode !== 'auto' && Object.hasOwn(APPEARANCES, mode)) {
+        const preset = APPEARANCES[mode]
+        return { ...preset, border: READING_THEMES[preset.scheme].border, mode }
+      }
       const live = dshLivePalette()
       if (live !== null) return live
       const dark = dshPrefersDark()
@@ -817,14 +1289,41 @@ sup,sub{line-height:0}
       return payload.state
     }
 
+    // Sliders update the sample on every frame. Serialize writes and keep
+    // only the latest pending position, even if the dialog closes mid-drag.
+    const defaultWrites = new Map()
     async function readDefaults(base) {
+      await defaultWrites.get(base)?.pending.catch(() => undefined)
       const payload = await requestJson(base, '/settings')
       return payload && payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)
         ? payload.settings
         : {}
     }
 
-    async function writeDefaults(base, settings) {
+    function writeDefaults(base, settings) {
+      let queue = defaultWrites.get(base)
+      if (queue) {
+        queue.next = settings
+        return queue.pending
+      }
+      queue = { next: settings }
+      defaultWrites.set(base, queue)
+      queue.pending = (async () => {
+        try {
+          while (queue.next) {
+            const snapshot = queue.next
+            queue.next = null
+            try { await saveDefaults(base, snapshot) }
+            catch (error) { if (!queue.next) throw error }
+          }
+        } finally {
+          defaultWrites.delete(base)
+        }
+      })()
+      return queue.pending
+    }
+
+    async function saveDefaults(base, settings) {
       const response = await fetch(resourceUrl(base, `${API_ROOT}/settings`), {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
@@ -1442,11 +1941,6 @@ sup,sub{line-height:0}
     const ANNOTATION_UNDERLINE_STYLES = Object.freeze(['solid', 'dashed', 'dotted', 'wavy'])
     const ANNOTATION_COLOR_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 
-    // Fixed specimen for the annotation style popover. The classic Lorem ipsum
-    // opening shows how a highlight or underline reads over a full sentence
-    // without embedding book text or UI copy in the preview.
-    const ANNOTATION_PREVIEW_TEXT = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
-
     function defaultAnnotationStyle() {
       const module = clientLib('annotations')
       return module !== null ? module.DEFAULT_ANNOTATION_STYLE : FALLBACK_ANNOTATION_STYLE
@@ -1637,55 +2131,31 @@ sup,sub{line-height:0}
     // field groups shared by the popover and the shelf settings dialog.
 
     function ReadingProgress({ t, percent, onSeek }) {
-      const trackRef = useRef(null)
-      const draggingRef = useRef(false)
+      const [preview, setPreview] = useState(null)
       const pointerRef = useRef(null)
       const ratio = Math.min(1, Math.max(0, Number.isFinite(percent) ? percent : 0))
 
-      const seek = useCallback(
-        (clientX) => {
-          const node = trackRef.current
-          if (node === null || typeof onSeek !== 'function') return
-          const rect = node.getBoundingClientRect()
-          if (rect.width <= 0) return
-          onSeek(Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)))
-        },
-        [onSeek],
-      )
-
-      const onPointerDown = useCallback(
-        (event) => {
-          if (event.button !== undefined && event.button !== 0) return
-          event.preventDefault()
-          draggingRef.current = true
-          pointerRef.current = event.pointerId
-          try {
-            event.currentTarget.setPointerCapture(event.pointerId)
-          } catch {
-            // Pointer capture is optional.
-          }
-          seek(event.clientX)
-        },
-        [seek],
-      )
-
-      const onPointerMove = useCallback(
-        (event) => {
-          if (!draggingRef.current) return
-          seek(event.clientX)
-        },
-        [seek],
-      )
-
-      const onPointerUp = useCallback((event) => {
-        draggingRef.current = false
+      const position = event => {
+        const rect = event.currentTarget.getBoundingClientRect()
+        return Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)))
+      }
+      const onPointerDown = event => {
+        if (event.button !== 0 || pointerRef.current !== null) return
+        event.preventDefault()
+        event.currentTarget.setPointerCapture(event.pointerId)
+        pointerRef.current = event.pointerId
+        setPreview(position(event))
+      }
+      const onPointerMove = event => {
+        if (pointerRef.current === event.pointerId) setPreview(position(event))
+      }
+      const onPointerUp = event => {
+        if (pointerRef.current !== event.pointerId) return
         pointerRef.current = null
-        try {
-          event.currentTarget.releasePointerCapture(event.pointerId)
-        } catch {
-          // Already released.
-        }
-      }, [])
+        setPreview(null)
+        if (event.type === 'pointerup') onSeek(position(event))
+      }
+      const display = preview ?? ratio
 
       const onKeyDown = useCallback(
         (event) => {
@@ -1708,7 +2178,6 @@ sup,sub{line-height:0}
       return h(
         'div',
         {
-          ref: trackRef,
           className: 'bs-progress',
           role: 'slider',
           tabIndex: 0,
@@ -1722,10 +2191,12 @@ sup,sub{line-height:0}
           onPointerMove,
           onPointerUp,
           onPointerCancel: onPointerUp,
+          onLostPointerCapture: onPointerUp,
           onKeyDown,
         },
-        h('div', { className: 'bs-progress-fill', style: { width: `${ratio * 100}%` } }),
-        h('div', { className: 'bs-progress-thumb', style: { left: `${ratio * 100}%` } }),
+        preview !== null && h('output', { className: 'bs-seek-preview', style: { left: 'clamp(32px,' + display * 100 + '%,100% - 32px)' } }, Math.round(display * 100) + '%'),
+        h('div', { className: 'bs-progress-fill', style: { width: `${display * 100}%` } }),
+        h('div', { className: 'bs-progress-thumb', style: { left: `${display * 100}%` } }),
       )
     }
 
@@ -1861,7 +2332,7 @@ sup,sub{line-height:0}
             tab('highlight', t('annotationHighlight')),
             tab('underline', t('annotationUnderline')),
           ),
-          h('div', { className: 'bs-annotation-preview', 'data-mode': mode, style: { ...preview, ...(previewTypography || {}) } }, ANNOTATION_PREVIEW_TEXT),
+          h('div', { className: 'bs-annotation-preview', 'data-mode': mode, style: { ...preview, ...(previewTypography || {}) } }, t('typeSample')),
           colorRow(),
           mode === 'highlight'
             ? h(
@@ -1997,7 +2468,95 @@ sup,sub{line-height:0}
       )
     }
 
-    function ReadingFontSettings({ t, settings, onChange }) {
+    function FontBrowser({ t, options, value, onSelect, settings, children }) {
+      const [query, setQuery] = useState('')
+      const match = query.trim().toLowerCase()
+      const current = options.find(option => option.value === value)
+      const visible = options.filter(option => option.label.toLowerCase().includes(match))
+      return h('details', { className: 'bs-type-picker', onToggle: event => {
+        const details = event.currentTarget
+        if (!details.open) { setQuery(''); return }
+        const list = details.querySelector('.bs-font-list')
+        const active = list.querySelector('[aria-pressed="true"]')
+        if (active) list.scrollTop += active.getBoundingClientRect().top - list.getBoundingClientRect().top - 40
+      } },
+        h('summary', null, t('fontFamily'),
+          h('span', { style: { fontFamily: readingTypographyStyle(settings).fontFamily } }, current?.label),
+          h(ChevronRightIcon, { size: 14 })),
+        h('label', { className: 'bs-font-search' }, h(SearchIcon),
+          h('input', { type: 'search', value: query, placeholder: t('findFont'), 'aria-label': t('findFont'),
+            onChange: event => setQuery(event.target.value) })),
+        h('div', { className: 'bs-font-list', role: 'group', 'aria-label': t('fontFamily') },
+          visible.length ? visible.map(option => {
+            const named = option.value.startsWith('font:')
+            const family = named ? { fontName: option.label } : { fontFamily: option.value.slice(7) }
+            const active = value === option.value
+            return h('button', {
+              key: option.value, className: 'bs-font-choice', type: 'button', value: option.value,
+              'aria-pressed': active, onClick: () => { if (!active) onSelect(option.value) },
+            },
+            h('span', { 'aria-hidden': true, style: { fontFamily: readingTypographyStyle(family).fontFamily } }, t('fontSample')),
+            h('span', null, option.label),
+            active ? svgIcon(16, [h('path', { key: 'tick', d: 'M5 12l4.5 4.5L19 7', strokeWidth: 2.5 })]) : null)
+          }) : h('p', { className: 'bs-font-status', role: 'status' }, t('noFontsFound'))),
+        children)
+    }
+
+    function TypeScale({ label, value, min, max, step, display, smaller, larger, kind, onChange }) {
+      const change = number => onChange(Math.max(min, Math.min(max, Number(number.toFixed(2)))))
+      const button = increase => {
+        const title = increase ? larger : smaller
+        const paths = kind === 'lineHeight'
+          ? (increase ? 'M4 4h16M4 12h16M4 20h16' : 'M4 8h16M4 12h16M4 16h16')
+          : (increase ? 'M3 4v16M21 4v16M9 7h6M9 12h6M9 17h6' : 'M3 4v16M21 4v16M6 7h12M6 12h12M6 17h12')
+        return h('button', {
+          type: 'button', className: 'bs-type-step', title, 'aria-label': title,
+          disabled: increase ? value >= max : value <= min,
+          onClick: () => change(value + (increase ? step : -step)),
+        }, kind === 'fontSize' ? 'A' : svgIcon(19, [h('path', { key: 'step', d: paths })]))
+      }
+      return h('div', { className: 'bs-type-scale' },
+        h('div', { className: 'bs-type-caption' }, label, h('span', null, display)),
+        h('div', { className: 'bs-type-track' }, button(false),
+          h('input', { type: 'range', min, max, step, value, 'aria-label': label, 'aria-valuetext': display,
+            style: { '--bs-fill': (value - min) * 100 / (max - min) + '%' },
+            onChange: event => change(event.target.valueAsNumber) }),
+          button(true)))
+    }
+
+    function TypographyControls({ t, settings, onChange, reader = false }) {
+      const { fontSize, lineHeight, pageMargin } = settings
+      const margin = marginPixels(pageMargin)
+      return h(React.Fragment, null,
+        h(ReadingFontSettings, { t, settings, onChange, reader }),
+        h(TypeScale, {
+          label: t('fontSize'), kind: 'fontSize', min: 12, max: 30, step: 1, value: fontSize, display: fontSize + ' px',
+          smaller: t('fontSmaller'), larger: t('fontLarger'), onChange: fontSize => onChange({ fontSize }),
+        }),
+        h(TypeScale, {
+          label: t('lineHeight'), kind: 'lineHeight', min: 1.2, max: 2.5, step: 0.05, value: lineHeight, display: lineHeight.toFixed(2) + '×',
+          smaller: t('lineTighter'), larger: t('lineWider'), onChange: lineHeight => onChange({ lineHeight }),
+        }),
+        h(TypeScale, {
+          label: t('pageMargins'), kind: 'pageMargins', min: 8, max: 72, step: 2, value: margin, display: margin + ' px',
+          smaller: t('marginLess'), larger: t('marginMore'), onChange: pageMargin => onChange({ pageMargin }),
+        }),
+        h(SpreadControl, { t, settings, onChange }))
+    }
+
+    function SpreadControl({ t, settings, onChange }) {
+      return h(ReadingSegmented, {
+        label: t('pageSpread'),
+        value: settings.pageSpread || 'auto',
+        options: [
+          { value: 'auto', label: t('spreadAuto') },
+          { value: 'single', label: t('spreadSingle') },
+        ],
+        onChange: pageSpread => onChange({ pageSpread }),
+      })
+    }
+
+    function ReadingFontSettings({ t, settings, onChange, reader = false }) {
       const [module, setModule] = useState(null)
       const [catalog, setCatalog] = useState(null)
       const [styles, setStyles] = useState({ known: false, weights: [], italic: false })
@@ -2046,26 +2605,25 @@ sup,sub{line-height:0}
         h('span', { className: 'bs-setting-label' }, t(label)),
         h('select', { className: 'bs-setting-select', 'aria-label': t(label), value, onChange: event => change(event.target.value) },
           options.map(option => h('option', { key: String(option.value), value: option.value }, option.label))))
-      return h(React.Fragment, null,
-        h('h3', { className: 'bs-settings-section' }, t('fontSection')),
-        row('fontFamily', selected ? `font:${selected}` : `preset:${settings.fontFamily || 'publisher'}`, [
-          { value: 'preset:publisher', label: t('fontPublisher') },
-          { value: 'preset:serif', label: t('fontDefaultSerif') },
-          { value: 'preset:sans', label: t('fontDefaultSans') },
-          { value: 'preset:mono', label: t('fontDefaultMono') },
-          ...(selected && !listed ? [{ value: `font:${selected}`, label: selected }] : []),
-          ...fonts.map(font => ({ value: `font:${font.family}`, label: font.family })),
-        ], value => {
-          onChange(value.startsWith('preset:')
-            ? { fontName: '', fontFamily: value.slice(7), fontWeight: 0, fontStyle: 'normal' }
-            : { fontName: value.slice(5), fontWeight: 0, fontStyle: 'normal' })
-        }),
+      const value = selected ? `font:${selected}` : `preset:${settings.fontFamily || 'publisher'}`
+      const options = [
+        { value: 'preset:publisher', label: t('fontPublisher') },
+        { value: 'preset:serif', label: t('fontDefaultSerif') },
+        { value: 'preset:sans', label: t('fontDefaultSans') },
+        { value: 'preset:mono', label: t('fontDefaultMono') },
+        ...(selected && !listed ? [{ value: `font:${selected}`, label: selected }] : []),
+        ...fonts.map(font => ({ value: `font:${font.family}`, label: font.family })),
+      ]
+      const onSelect = value => onChange(value.startsWith('preset:')
+        ? { fontName: '', fontFamily: value.slice(7), fontWeight: 0, fontStyle: 'normal' }
+        : { fontName: value.slice(5), fontWeight: 0, fontStyle: 'normal' })
+      const detection = h(React.Fragment, null,
         h('div', { className: 'bs-font-actions' },
           h('button', { type: 'button', className: 'bs-text-button', disabled: !module || busy, onClick: scan, 'aria-label': t('scanSystemFonts') }, busy ? t('fontScanning') : t('scanSystemFonts'))),
         scanStatus ? h('p', { className: 'bs-font-status', role: 'status' }, t(scanStatus)) : null,
         selected && catalog?.complete && !listed ? h('p', { className: 'bs-font-status', role: 'status' }, t('fontMissingHint')) : null,
-        h('div', { className: 'bs-settings-divider' }),
-        h('h3', { className: 'bs-settings-section' }, t('typographySection')),
+      )
+      const styleFields = h('div', { className: 'bs-type-styles' },
         row('fontWeight', settings.fontWeight || 0, [{ value: 0, label: t('fontWeightAuto') }, ...weights.map(weight => ({ value: weight, label: String(weight) }))], value => onChange({ fontWeight: Number(value) })),
         row('fontStyle', settings.fontStyle || 'normal', [
           { value: 'normal', label: t('fontStyleNormal') },
@@ -2074,156 +2632,87 @@ sup,sub{line-height:0}
           const supported = value === 'italic' ? styles.italicWeights : styles.normalWeights
           onChange({ fontStyle: value, fontWeight: !selected || supported?.includes(settings.fontWeight) ? settings.fontWeight || 0 : 0 })
         }),
-        selected && !styles.known ? h('p', { className: 'bs-font-status' }, t('fontStylesHint')) : null,
       )
+      const hint = selected && !styles.known ? h('p', { className: 'bs-font-status' }, t('fontStylesHint')) : null
+      if (reader) return h(FontBrowser, { t, options, value, onSelect, settings }, detection, styleFields, hint)
+      return h(React.Fragment, null,
+        h('div', { className: 'bs-pref-font' }, row('fontFamily', value, options, onSelect), detection),
+        styleFields, hint)
     }
 
-    function ReadingSettingsFields({
-      t, settings, onChange, includeExtras = true, workspaces, discussionWorkspace, onDiscussionWorkspaceChange,
-      appleBooksAvailable, appleBooksEnabled, onAppleBooksEnabledChange,
-    }) {
-      const workspaceChoices = Array.isArray(workspaces) ? workspaces.filter((item) => item && typeof item.workspaceId === 'string') : null
-      const selectedWorkspace = workspaceChoices !== null && workspaceChoices.some((item) => item.workspaceId === discussionWorkspace) ? discussionWorkspace : ''
-      return h(
-        React.Fragment,
-        null,
-          includeExtras && workspaceChoices !== null && typeof onDiscussionWorkspaceChange === 'function'
-            ? h(
-                React.Fragment,
-                null,
-                h(
-                  'div',
-                  { className: 'bs-setting-row' },
-                  h('span', { className: 'bs-setting-label' }, t('discussionWorkspaceSetting')),
-                  h(
-                    'select',
-                    {
-                      className: 'bs-setting-select',
-                      value: selectedWorkspace,
-                      'aria-label': t('discussionWorkspaceSetting'),
-                      onChange: (event) => onDiscussionWorkspaceChange(event.target.value),
-                    },
-                    h('option', { value: '' }, t('discussionWorkspaceAsk')),
-                    workspaceChoices.map((item) => h('option', { key: item.workspaceId, value: item.workspaceId }, item.title || item.path || item.workspaceId)),
-                  ),
-                  h('p', { className: 'bs-settings-hint' }, t('discussionWorkspaceSettingHint')),
-                ),
-                h('div', { className: 'bs-settings-divider' }),
-              )
-            : null,
-          includeExtras && appleBooksAvailable === true && typeof onAppleBooksEnabledChange === 'function'
-            ? h(
-                React.Fragment,
-                null,
-                h(
-                  'div',
-                  { className: 'bs-setting-row' },
-                  h(
-                    'label',
-                    { className: 'bs-setting-toggle' },
-                    h('input', {
-                      type: 'checkbox',
-                      checked: Boolean(appleBooksEnabled),
-                      onChange: (event) => onAppleBooksEnabledChange(event.target.checked),
-                    }),
-                    h('span', null, t('appleBooksImportToggle')),
-                  ),
-                  h('p', { className: 'bs-settings-hint' }, t('appleBooksImportToggleHint')),
-                ),
-                h('div', { className: 'bs-settings-divider' }),
-              )
-            : null,
-          h(ReadingFontSettings, { t, settings, onChange }),
-          h(
-            'div',
-            { className: 'bs-setting-row' },
-            h('span', { className: 'bs-setting-label' }, t('fontSize')),
-            h(
-              'div',
-              { className: 'bs-stepper' },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'bs-stepper-button',
-                  disabled: settings.fontSize <= 14,
-                  onClick: () => onChange({ fontSize: Math.max(14, settings.fontSize - 1) }),
-                  title: t('fontSmaller'),
-                  'aria-label': t('fontSmaller'),
-                },
-                '−',
-              ),
-              h('span', { className: 'bs-stepper-value' }, settings.fontSize),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'bs-stepper-button',
-                  disabled: settings.fontSize >= 28,
-                  onClick: () => onChange({ fontSize: Math.min(28, settings.fontSize + 1) }),
-                  title: t('fontLarger'),
-                  'aria-label': t('fontLarger'),
-                },
-                '+',
-              ),
-            ),
-          ),
-          h(ReadingSegmented, {
-            label: t('lineHeight'),
-            value: settings.lineHeight,
-            options: [
-              { value: 1.65, label: t('lineCompact') },
-              { value: 1.85, label: t('lineNormal') },
-              { value: 2.05, label: t('lineLoose') },
-            ],
-            onChange: (value) => onChange({ lineHeight: value }),
-          }),
-          h(ReadingSegmented, {
-            label: t('pageMargins'),
-            value: settings.pageMargin,
-            options: [
-              { value: 'standard', label: t('marginStandard') },
-              { value: 'compact', label: t('marginCompact') },
-              { value: 'fill', label: t('marginFill') },
-            ],
-            onChange: (value) => onChange({ pageMargin: value }),
-          }),
-          h(ReadingSegmented, {
-            label: t('pageSpread'),
-            value: settings.pageSpread || 'auto',
-            options: [
-              { value: 'auto', label: t('spreadAuto') },
-              { value: 'single', label: t('spreadSingle') },
-            ],
-            onChange: (value) => onChange({ pageSpread: value }),
-          }),
-      )
+    function ReadingDefaults({ t, settings, onChange, readerTheme }) {
+      const palette = readingPalette(readerTheme)
+      const original = DEFAULT_READING_SETTINGS
+      const keys = ['fontFamily', 'fontName', 'fontWeight', 'fontStyle', 'fontSize', 'lineHeight', 'pageMargin', 'pageSpread']
+      const changed = keys.some(key => key === 'pageMargin'
+        ? marginPixels(settings[key]) !== marginPixels(original[key])
+        : settings[key] !== original[key])
+      return h('div', { className: 'bs-type-panel bs-pref-reading' },
+        h('div', { className: 'bs-pref-caption' },
+          h('h3', null, t('defaultReadingSettings')),
+          h('button', { type: 'button', className: 'bs-type-reset', disabled: !changed,
+            onClick: () => onChange(Object.fromEntries(keys.map(key => [key, original[key]]))),
+          }, t('resetDefaults'))),
+        h('div', { className: 'bs-type-specimen', style: {
+          paddingInline: 8 + marginPixels(settings.pageMargin) / 2, background: palette.bg, color: palette.fg,
+        } }, h('p', { style: {
+          ...readingTypographyStyle(settings), WebkitLineClamp: Math.max(1, Math.floor(84 / (settings.fontSize * settings.lineHeight))),
+        } }, t('themeExcerpt'))),
+        h('div', { className: 'bs-pref-group' }, h(TypographyControls, { t, settings, onChange })),
+        h('p', { className: 'bs-settings-hint' }, t('defaultReadingSettingsHint')))
     }
 
-    function ReaderSettingsPopover({ t, settings, onChange, onClose, title, hint, workspaces, discussionWorkspace, onDiscussionWorkspaceChange, appleBooksAvailable, appleBooksEnabled, onAppleBooksEnabledChange }) {
-      const heading = title || t('readingSettings')
+    function ReaderSettingsPopover({ t, settings, defaults, onChange, onClose, readerTheme, setReaderTheme, children }) {
+      const baseline = {}
+      let modified = false
+      if (settings) {
+        for (const key of ['fontFamily', 'fontName', 'fontWeight', 'fontStyle', 'fontSize', 'lineHeight', 'pageMargin', 'pageSpread']) {
+          baseline[key] = defaults?.[key] ?? DEFAULT_READING_SETTINGS[key]
+          if (key === 'pageMargin' ? marginPixels(baseline[key]) !== marginPixels(settings[key]) : baseline[key] !== settings[key]) modified = true
+        }
+      }
+      const heading = t('readingSettings')
+      useEffect(() => {
+        const dismiss = event => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        }
+        window.addEventListener('keydown', dismiss, true)
+        return () => window.removeEventListener('keydown', dismiss, true)
+      }, [onClose])
       return h(
         React.Fragment,
         null,
         h('div', { className: 'bs-popover-backdrop', onClick: onClose }),
         h(
           'div',
-          { className: 'bs-reader-settings', role: 'dialog', 'aria-label': heading },
+          { className: settings ? 'bs-reader-settings bs-type-panel' : 'bs-reader-settings', role: 'dialog', 'aria-label': heading },
           h(
             'div',
             { className: 'bs-settings-head' },
             h('span', { className: 'bs-settings-title' }, heading),
+            settings ? h('button', {
+              type: 'button', className: 'bs-type-reset', disabled: !modified,
+              onClick: () => onChange(baseline), title: t('restoreTypographyHint'),
+            }, t('restoreTypography')) : null,
             h(
               'button',
               { type: 'button', className: 'bs-icon-button', onClick: onClose, title: t('dismiss'), 'aria-label': t('dismiss') },
               h(CloseIcon),
             ),
           ),
-          hint ? h('p', { className: 'bs-settings-hint' }, hint) : null,
-          h(ReadingSettingsFields, {
-            t, settings, onChange, workspaces, discussionWorkspace, onDiscussionWorkspaceChange,
-            appleBooksAvailable, appleBooksEnabled, onAppleBooksEnabledChange,
-          }),
+          settings ? h('div', {
+            className: 'bs-type-specimen', style: { paddingInline: 6 + marginPixels(settings.pageMargin) / 2 },
+          }, h('p', { style: {
+            ...readingTypographyStyle(settings),
+            WebkitLineClamp: Math.max(1, Math.floor(84 / (settings.fontSize * settings.lineHeight))),
+          } }, t('typeSample'))) : null,
+          h(settings ? 'div' : React.Fragment, settings ? { className: 'bs-type-controls' } : null,
+            settings ? h(TypographyControls, { t, settings, onChange, reader: true }) : null,
+            h(ThemeChoices, { t, scope: 'reader', value: readerTheme, onChange: setReaderTheme, compact: true, mini: !!settings }),
+            children),
         ),
       )
     }
@@ -3015,10 +3504,9 @@ sup,sub{line-height:0}
           status.lastSuccessAt === undefined ? null : h('span', { className: 'bs-local-status-time' },
             t('localStatusLastSuccess', { time: new Date(status.lastSuccessAt).toLocaleString() })),
           probing ? h('span', { className: 'bs-local-status-checking' }, t('localStatusChecking')) : null,
-          h('p', { className: 'bs-settings-hint' }, t(status.hintKey)),
+          status.kind !== 'ready' && h('p', { className: 'bs-settings-hint' }, t(status.hintKey)),
           h('p', { className: 'bs-settings-hint' }, t('localColdStartHint')),
         ),
-        h('p', { className: 'bs-settings-hint' }, t('localStartHint')),
         h(
           'label',
           { className: 'bs-tts-field' },
@@ -3108,7 +3596,8 @@ sup,sub{line-height:0}
             onChange: (event) => update('format', event.target.value),
           }, lib.LOCAL_FORMATS.map((value) => h('option', { key: value, value }, value.toUpperCase()))),
         ),
-        h('p', { className: 'bs-settings-hint' }, t('localFormatHint')),
+        h('details', { className: 'bs-voice-options' },
+          h('summary', null, t('voiceOptions'), h(ChevronRightIcon, { size: 15 })),
         clones
           ? h(
               React.Fragment,
@@ -3157,7 +3646,7 @@ sup,sub{line-height:0}
             onChange: (event) => update('language', event.target.value),
           }),
         ),
-        h('p', { className: 'bs-settings-hint' }, t('localLanguageHint')),
+        h('p', { className: 'bs-settings-hint' }, t('localLanguageHint'))),
         dirty ? h('p', { className: 'bs-settings-hint' }, t('localTestNeedsSave')) : null,
       )
     }
@@ -3205,9 +3694,6 @@ sup,sub{line-height:0}
               onChange: (value) => onChange({ ...draft, voice: value, autoVoice: value === '' }),
             })
           : null,
-        draft.provider === 'macos' || draft.provider === 'windows'
-          ? h('p', { className: 'bs-settings-hint' }, draft.autoVoice ? t('ttsVoiceAutoHint') : t('ttsMacosVoiceHint'))
-          : null,
         draft.provider === 'edge'
           ? h(
               React.Fragment,
@@ -3220,7 +3706,6 @@ sup,sub{line-height:0}
                 defaultVoice: voices.length > 0 ? voices[0].id : '',
                 onChange: (value) => onChange({ ...draft, edge: { ...draft.edge, voice: value }, autoVoice: value === '' }),
               }),
-              h('p', { className: 'bs-settings-hint' }, draft.autoVoice ? t('ttsVoiceAutoHint') : t('ttsEdgeHint')),
               h('p', { className: 'bs-settings-hint' }, t('ttsEdgeNote')),
             )
           : null,
@@ -3456,6 +3941,17 @@ sup,sub{line-height:0}
     // annotation actions. The annotation actions are disabled when the selection
     // could not be anchored to the chapter text (fromSelection would return
     // null); they never throw inside the event handler.
+    function menuNavigation(event) {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+      const items = [...event.currentTarget.querySelectorAll('[role=menuitem]:enabled')]
+      if (!items.length) return
+      const index = items.indexOf(document.activeElement)
+      const next = { ArrowDown: (index + 1) % items.length, ArrowUp: index <= 0 ? items.length - 1 : index - 1,
+        Home: 0, End: items.length - 1 }[event.key]
+      event.preventDefault()
+      items[next].focus()
+    }
+
     function SelectionMenu({ t, menu, onClose, onCopy, onCopyCite, onSpeak, onHighlight, onUnderline, canAnnotate }) {
       const ref = useRef(null)
       useEffect(() => {
@@ -3474,7 +3970,7 @@ sup,sub{line-height:0}
         node.style.left = `${Math.min(Math.max(8, menu.x), maxLeft)}px`
         node.style.top = `${Math.min(Math.max(8, menu.y), maxTop)}px`
       }, [menu.x, menu.y])
-      const item = (label, action, disabled = false) => h('button', {
+      const item = (label, icon, action, disabled = false) => h('button', {
         type: 'button',
         className: 'bs-selection-item',
         role: 'menuitem',
@@ -3484,12 +3980,13 @@ sup,sub{line-height:0}
           action()
           onClose()
         },
-      }, label)
+      }, icon, label)
       return h(
         'div',
         {
           ref,
           className: 'bs-selection-menu',
+          onKeyDown: menuNavigation,
           role: 'menu',
           'aria-label': t('selectionMenuLabel'),
           tabIndex: -1,
@@ -3497,13 +3994,16 @@ sup,sub{line-height:0}
           onContextMenu: (event) => event.preventDefault(),
         },
         h('div', { className: 'bs-selection-preview' }, menu.text),
-        item(t('selectionCopy'), onCopy),
-        item(t('selectionCopyCite'), onCopyCite),
+        item(t('selectionCopy'), svgIcon(16, [
+          h('rect', { key: 'a', x: 8, y: 8, width: 13, height: 13, rx: 3 }),
+          h('path', { key: 'b', d: 'M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2' }),
+        ]), onCopy),
+        item(t('selectionCopyCite'), h(BookIcon, { size: 16 }), onCopyCite),
         h('div', { className: 'bs-selection-divider' }),
-        item(t('selectionSpeak'), onSpeak),
+        item(t('selectionSpeak'), h(SpeechIcon, { size: 16 }), onSpeak),
         h('div', { className: 'bs-selection-divider' }),
-        item(t('selectionHighlight'), onHighlight, canAnnotate !== true),
-        item(t('selectionUnderline'), onUnderline, canAnnotate !== true),
+        item(t('selectionHighlight'), h(MarkerIcon, { size: 16 }), onHighlight, canAnnotate !== true),
+        item(t('selectionUnderline'), h(UnderlineIcon, { size: 16 }), onUnderline, canAnnotate !== true),
       )
     }
 
@@ -3545,6 +4045,19 @@ sup,sub{line-height:0}
         if (voiceOpen) refreshRef.current()
         else { draftBaseline.current = null; setDraft(null) }
       }, [voiceOpen])
+
+      useEffect(() => {
+        if (!voiceOpen && !fileConfirm) return
+        const dismiss = event => {
+          if (event.key !== 'Escape' || event.defaultPrevented) return
+          event.preventDefault()
+          if (saving) return
+          if (voiceOpen) setVoiceOpen(false)
+          else setFileConfirm(false)
+        }
+        document.addEventListener('keydown', dismiss)
+        return () => document.removeEventListener('keydown', dismiss)
+      }, [voiceOpen, fileConfirm, saving])
 
       if (settings === null) {
         return h('div', { className: 'bs-tts-dock', role: 'toolbar', 'aria-label': t('readAloud') },
@@ -3711,11 +4224,29 @@ sup,sub{line-height:0}
     // Shelf settings dialog (reading/speech/other tabs) and the audiobook file
     // loader that follows it.
 
-    // The shelf settings used to be a popover; it now opens as a window with
-    // tabs because reading, read-aloud and workspace options no longer fit.
+    function PreferenceIcon({ name }) {
+      if (name === 'reading') return h(BookIcon, { size: 18 })
+      if (name === 'speech') return h(SpeechIcon, { size: 18 })
+      if (name === 'other') return h(SettingsIcon, { size: 17 })
+      return svgIcon(18, [
+        h('circle', { key: 'circle', cx: 12, cy: 12, r: 9 }),
+        h('path', { key: 'half', d: 'M12 3a9 9 0 0 0 0 18z', fill: 'currentColor' }),
+      ])
+    }
+
+    function containTab(event) {
+      if (event.key !== 'Tab') return
+      const fields = [...event.currentTarget.querySelectorAll('button:enabled,input:enabled,select:enabled,summary')]
+        .filter(node => node.tabIndex >= 0 && node.getClientRects().length)
+      const first = fields[0], last = fields.at(-1)
+      if (event.shiftKey && last && (event.target === first || event.target === event.currentTarget)) { event.preventDefault(); last.focus() }
+      if (!event.shiftKey && event.target === last) { event.preventDefault(); first.focus() }
+    }
+
     function ShelfSettingsDialog({
       t, base, onClose, defaults, onDefaultsChange, workspaces, discussionWorkspace,
       onDiscussionWorkspaceChange, appleBooksAvailable, appleBooksEnabled, onAppleBooksEnabledChange,
+      shelfTheme, setShelfTheme, readerTheme, setReaderTheme,
       initialTab = 'reading',
     }) {
       const [tab, setTab] = useState(initialTab === 'speech' ? 'speech' : 'reading')
@@ -3894,8 +4425,24 @@ sup,sub{line-height:0}
         }
       }
 
+      const dialogRef = useRef(null)
+      useLayoutEffect(() => {
+        const before = document.activeElement
+        dialogRef.current?.querySelector('[aria-selected=true]')?.focus({ preventScroll: true })
+        return () => before?.focus?.({ preventScroll: true })
+      }, [])
+      const navigateTabs = event => {
+        const index = tabs.findIndex(([key]) => key === tab)
+        const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length,
+          Home: 0, End: tabs.length - 1 }[event.key]
+        if (typeof next !== 'number') return
+        event.preventDefault()
+        setTab(tabs[next][0])
+        event.currentTarget.children[next].focus()
+      }
       const tabs = [
         ['reading', t('settingsTabReading')],
+        ['appearance', t('settingsTabAppearance')],
         ['speech', t('settingsTabSpeech')],
         ['other', t('settingsTabOther')],
       ]
@@ -3909,12 +4456,19 @@ sup,sub{line-height:0}
       // form needs the stored segment to decide whether a refresh is meaningful.
       const localSaved = panel !== null && panel.settings && panel.settings.local ? panel.settings.local : null
 
-      const body = tab === 'reading'
-        ? h(ReadingSettingsFields, { t, settings: defaults, onChange: onDefaultsChange, includeExtras: false })
-        : tab === 'speech'
+      let body
+      if (tab === 'appearance') {
+        body = h(React.Fragment, null,
+          h(ThemeChoices, { t, scope: 'shelf', value: shelfTheme, onChange: setShelfTheme }),
+          h(ThemeChoices, { t, scope: 'reader', value: readerTheme, onChange: setReaderTheme, defaults }))
+      } else if (tab === 'reading') {
+        body = h(ReadingDefaults, { t, settings: defaults, onChange: onDefaultsChange, readerTheme })
+      } else {
+        body = tab === 'speech'
           ? h(
-              React.Fragment,
-              null,
+              'div',
+              { className: 'bs-pref-speech' },
+              h('div', { className: 'bs-pref-group' },
               draft === null || panel === null
                 ? h('p', { className: 'bs-settings-hint' }, t('ttsLoading'))
                 : h(TtsConfigFields, {
@@ -3922,70 +4476,40 @@ sup,sub{line-height:0}
                     providers: panel.providers,
                     secrets: panel.secrets,
                     draft,
-                    onChange: setDraft,
+                    onChange: next => { setNotice(''); setError(''); setDraft(next) },
                     localLib,
                     localClient,
                     localCaps,
                     localProbing,
                     localDirty,
                     localSaved,
-                  }),
-              testing
-                ? h('p', { className: 'bs-settings-notice bs-settings-testing', role: 'status' },
-                    `${t('localTesting')} · ${t('localColdStartHint')}`)
-                : null,
-              h(
-                'div',
-                { className: 'bs-settings-cache' },
-                h('span', null, cache === null
-                  ? t('ttsCacheTitle')
-                  : t('ttsCacheStats', { count: cache.entries, size: formatBytes(cache.bytes) || '0 B' })),
-                h('button', { type: 'button', className: 'bs-button', onClick: clearCache, disabled: cache === null || cache.entries === 0 }, t('ttsCacheClear')),
-              ),
-              error !== '' ? h('p', { className: 'bs-rename-error', role: 'alert' }, error) : null,
-              notice !== '' ? h('p', { className: 'bs-settings-notice', role: 'status' }, notice) : null,
+                  })),
+              h('div', { className: 'bs-settings-cache' },
+                h('div', null, t('ttsCacheTitle'), cache && h('span', null,
+                  t('ttsCacheStats', { count: cache.entries, size: formatBytes(cache.bytes) || '0 B' }))),
+                h('button', { type: 'button', className: 'bs-button', onClick: clearCache,
+                  disabled: cache === null || cache.entries === 0 }, t('ttsCacheClear'))),
             )
-          : h(
-              React.Fragment,
-              null,
-              workspaceChoices !== null && typeof onDiscussionWorkspaceChange === 'function'
-                ? h(
-                    'div',
-                    { className: 'bs-setting-row' },
-                    h('span', { className: 'bs-setting-label' }, t('discussionWorkspaceSetting')),
-                    h(
-                      'select',
-                      {
-                        className: 'bs-setting-select',
-                        value: selectedWorkspace,
-                        'aria-label': t('discussionWorkspaceSetting'),
-                        onChange: (event) => onDiscussionWorkspaceChange(event.target.value),
-                      },
-                      h('option', { value: '' }, t('discussionWorkspaceAsk')),
-                      workspaceChoices.map((item) => h('option', { key: item.workspaceId, value: item.workspaceId }, item.title || item.path || item.workspaceId)),
-                    ),
-                    h('p', { className: 'bs-settings-hint' }, t('discussionWorkspaceSettingHint')),
-                  )
-                : null,
-              appleBooksAvailable === true && typeof onAppleBooksEnabledChange === 'function'
-                ? h(
-                    'div',
-                    { className: 'bs-setting-row' },
-                    h(
-                      'label',
-                      { className: 'bs-setting-toggle' },
-                      h('input', {
-                        type: 'checkbox',
-                        checked: Boolean(appleBooksEnabled),
-                        onChange: (event) => onAppleBooksEnabledChange(event.target.checked),
-                      }),
-                      h('span', null, t('appleBooksImportToggle')),
-                    ),
-                    h('p', { className: 'bs-settings-hint' }, t('appleBooksImportToggleHint')),
-                  )
-                : null,
-              h('p', { className: 'bs-settings-hint' }, t('settingsOtherHint')),
+          : h('div', { className: 'bs-pref-connections' },
+              workspaceChoices !== null && typeof onDiscussionWorkspaceChange === 'function' &&
+                h('div', { className: 'bs-pref-group' },
+                  h('label', { className: 'bs-setting-row' },
+                    h('span', null, t('discussionWorkspaceSetting')),
+                    h('select', {
+                      className: 'bs-setting-select', value: selectedWorkspace, 'aria-label': t('discussionWorkspaceSetting'),
+                      onChange: event => onDiscussionWorkspaceChange(event.target.value),
+                    }, h('option', { value: '' }, t('discussionWorkspaceAsk')),
+                    workspaceChoices.map(item => h('option', { key: item.workspaceId, value: item.workspaceId },
+                      item.title || item.path || item.workspaceId)))),
+                  h('p', { className: 'bs-settings-hint' }, t('discussionWorkspaceSettingHint'))),
+              appleBooksAvailable === true && typeof onAppleBooksEnabledChange === 'function' &&
+                h('div', { className: 'bs-pref-group' },
+                  h('label', { className: 'bs-setting-toggle' },
+                    h('span', null, t('appleBooksImportToggle')),
+                    h('input', { type: 'checkbox', role: 'switch', checked: Boolean(appleBooksEnabled),
+                      onChange: event => onAppleBooksEnabledChange(event.target.checked) }))),
             )
+      }
 
       return h(
         React.Fragment,
@@ -3994,57 +4518,34 @@ sup,sub{line-height:0}
         h(
           'div',
           {
+            ref: dialogRef,
             className: 'bs-apple-dialog bs-settings-dialog',
+            onKeyDown: containTab,
             role: 'dialog',
             'aria-modal': 'true',
             'aria-label': t('settingsTitle'),
             onClick: (event) => event.stopPropagation(),
           },
-          h(
-            'header',
-            { className: 'bs-apple-head' },
-            h(
-              'div',
-              { className: 'bs-apple-heading' },
-              h('h2', { className: 'bs-apple-title' }, t('settingsTitle')),
-              h('p', { className: 'bs-apple-hint' }, t('settingsHint')),
-            ),
-            h(
-              'button',
-              { type: 'button', className: 'bs-icon-button', onClick: onClose, disabled: saving, title: t('dismiss'), 'aria-label': t('dismiss') },
-              h(CloseIcon),
-            ),
-          ),
-          h(
-            'div',
-            { className: 'bs-settings-tabs', role: 'tablist' },
-            tabs.map(([key, label]) => h(
-              'button',
-              {
-                key,
-                type: 'button',
-                role: 'tab',
-                className: 'bs-settings-tab',
-                'aria-selected': tab === key,
-                onClick: () => { setNotice(''); setError('') ; setTab(key) },
-              },
-              label,
-            )),
-          ),
-          h('div', { className: 'bs-settings-body' }, body),
-          h(
-            'div',
-            { className: 'bs-apple-foot bs-settings-foot' },
-            tab === 'speech'
-              ? h(
-                  'div',
-                  { className: 'bs-settings-actions' },
-                  h('button', { type: 'button', className: 'bs-button', onClick: onClose, disabled: saving }, t('done')),
-                  h('button', { type: 'button', className: 'bs-button', onClick: testSpeech, disabled: saving || draft === null }, t('ttsTest')),
-                  h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: saveSpeech, disabled: saving || draft === null }, saving ? t('saving') : t('settingsSaveSpeech')),
-                )
-              : h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: onClose }, t('done')),
-          ),
+          h('header', { className: 'bs-apple-head' },
+            h('h2', { className: 'bs-apple-title' }, t('settingsTitle')),
+            h('button', { type: 'button', className: 'bs-icon-button', onClick: onClose, disabled: saving,
+              title: t('dismiss'), 'aria-label': t('dismiss') }, h(CloseIcon, { size: 16 }))),
+          h('div', { className: 'bs-settings-tabs', role: 'tablist', onKeyDown: navigateTabs, 'aria-label': t('settingsTitle') },
+            tabs.map(([key, label]) => h('button', {
+              key, type: 'button', role: 'tab', className: 'bs-settings-tab', 'aria-selected': tab === key,
+              tabIndex: tab === key ? 0 : -1, onClick: () => setTab(key),
+            }, h(PreferenceIcon, { name: key }), label))),
+          h('div', { key: tab, role: 'tabpanel', 'aria-label': tabs.find(([key]) => key === tab)[1],
+            className: 'bs-settings-body', 'data-tab': tab }, body),
+          tab === 'speech' && h('div', { className: 'bs-settings-foot' },
+            testing ? h('p', { className: 'bs-settings-notice bs-settings-testing', role: 'status' },
+              t('localTesting') + ' ' + t('localColdStartHint')) : null,
+            error && h('p', { className: 'bs-rename-error', role: 'alert' }, error),
+            notice && h('p', { className: 'bs-settings-notice', role: 'status' }, notice),
+            h('div', { className: 'bs-settings-actions' },
+              h('button', { type: 'button', className: 'bs-button', onClick: testSpeech, disabled: saving || draft === null }, t('ttsTest')),
+              h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: saveSpeech,
+                disabled: saving || draft === null }, t('settingsSaveSpeech')))),
         ),
       )
     }
@@ -4151,7 +4652,135 @@ sup,sub{line-height:0}
     // Reader shell: top bar, aside, read-aloud dock, selection menu and the
     // overlay chrome they open.
 
-    function ReaderShell({ t, base, book, onBack, navigationToggle, controls, children, state, progress, speech, readerState }) {
+    function pageShortcut(event, turn) {
+      if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.target?.closest?.('input,textarea,select,summary,[contenteditable],[role="slider"],[role="dialog"],[role="menu"],.bs-tts-dock,.bs-epub-toc')) return
+      if (event.target?.closest?.('.bs-reader')?.querySelector('.bs-popover-backdrop,.bs-discussion-backdrop')) return
+      const space = event.key === ' '
+      if (space ? event.target?.closest?.('button,a') : event.shiftKey) return
+      const previous = event.key === 'ArrowLeft' || event.key === 'PageUp' || (space && event.shiftKey)
+      if (!previous && event.key !== 'ArrowRight' && event.key !== 'PageDown' && !space) return
+      event.preventDefault()
+      turn(previous ? -1 : 1)
+    }
+
+    // Wheel momentum often outlives the current chapter document. Keep the
+    // burst in the reader, and leave tables, selection and PDF panning alone.
+    function bindPageGestures(node, burst, turn) {
+      const frame = node.nodeType === 9
+      const doc = frame ? node : node.ownerDocument
+      const eligible = event => !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+        !event.target?.closest?.('a,button,input,select,textarea,summary,video,audio,.bb-table-wrap,pre,[contenteditable]') &&
+        (frame || node.scrollWidth <= node.clientWidth + 1) && doc.getSelection()?.isCollapsed !== false
+      const wheel = event => {
+        if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.4 || !eligible(event)) return
+        event.preventDefault()
+        const now = performance.now()
+        if (!burst.current || now - burst.current.last > 190) burst.current = { delta: 0, turned: false }
+        const state = burst.current
+        state.last = now
+        if (state.turned) return
+        state.delta += event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1)
+        if (Math.abs(state.delta) < 48) return
+        state.turned = true
+        turn(Math.sign(state.delta))
+      }
+      let start = null
+      const down = event => {
+        start = event.isPrimary && event.button === 0 && eligible(event)
+          ? { x: event.clientX, y: event.clientY, id: event.pointerId, time: performance.now() } : null
+      }
+      const up = event => {
+        const origin = start
+        start = null
+        if (!origin || origin.id !== event.pointerId || !eligible(event) || performance.now() - origin.time > 650) return
+        const dx = event.clientX - origin.x, dy = event.clientY - origin.y
+        if (event.pointerType === 'touch' && Math.abs(dx) > Math.max(48, 1.5 * Math.abs(dy))) {
+          turn(-Math.sign(dx))
+          return
+        }
+        if (Math.hypot(dx, dy) > 4) return
+        if (frame && event.target?.closest?.('img,svg,figure')) return
+        const width = frame ? doc.documentElement.clientWidth : node.clientWidth
+        const x = frame ? origin.x : origin.x - node.getBoundingClientRect().left
+        const margin = Math.min(48, width * .07)
+        if (x < 0 || x >= width || (x > margin && x < width - margin)) return
+        // A narrow page margin can overlap real text. Preserve double-click
+        // selection by checking the glyph under the pointer before turning.
+        const caret = doc.caretRangeFromPoint?.(event.clientX, event.clientY)
+        if (caret?.startContainer.nodeType === 3) {
+          caret.selectNodeContents(caret.startContainer)
+          if ([...caret.getClientRects()].some(r => r.left <= event.clientX && r.right >= event.clientX &&
+            r.top <= event.clientY && r.bottom >= event.clientY)) return
+        }
+        turn(x < width / 2 ? -1 : 1)
+      }
+      node.addEventListener('wheel', wheel, { passive: false })
+      node.addEventListener('pointerdown', down)
+      node.addEventListener('pointerup', up)
+      return () => {
+        node.removeEventListener('wheel', wheel)
+        node.removeEventListener('pointerdown', down)
+        node.removeEventListener('pointerup', up)
+      }
+    }
+
+    function PageNavigation({ t, pages, progress }) {
+      const [target, setTarget] = useState(null)
+      const button = useRef(null)
+      const close = useCallback(() => {
+        setTarget(null)
+        button.current?.focus({ preventScroll: true })
+      }, [])
+      const open = target !== null
+      useEffect(() => {
+        if (!open) return
+        const escape = event => {
+          if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
+        }
+        document.addEventListener('keydown', escape)
+        return () => document.removeEventListener('keydown', escape)
+      }, [open, close])
+      const title = t(pages.local ? 'jumpChapterPage' : 'jumpPage')
+      const turnButton = (direction, label, Icon, disabled) => h('button', {
+        type: 'button', className: 'bs-icon-button', disabled,
+        title: label, 'aria-label': label, onClick: () => pages.turn(direction),
+        'aria-keyshortcuts': direction < 0 ? 'ArrowLeft PageUp Shift+Space' : 'ArrowRight PageDown Space',
+      }, h(Icon, { size: 21 }))
+      return h('footer', { className: 'bs-page-nav' },
+        turnButton(-1, t('previousPage'), ChevronLeftIcon, pages.first),
+        h('button', {
+          type: 'button', ref: button, className: 'bs-control-label bs-page-number',
+          title, 'aria-haspopup': 'dialog', 'aria-expanded': open,
+          onClick: () => setTarget(String(pages.current)),
+        }, h('span', { 'aria-live': 'polite', 'aria-atomic': 'true' }, pages.label)),
+        turnButton(1, t('nextPage'), ChevronRightIcon, pages.last),
+        h('span', { className: 'bs-control-label bs-percent' }, Math.round(progress.percent * 100) + '%'),
+        open && h(React.Fragment, null,
+          h('div', { className: 'bs-popover-backdrop', onClick: close }),
+          h('form', {
+            className: 'bs-page-jump', role: 'dialog', 'aria-label': title,
+            onSubmit: event => {
+              event.preventDefault()
+              const page = Number(target)
+              if (!Number.isInteger(page) || page < 1 || page > pages.total) return
+              close()
+              pages.jump(page)
+            },
+          },
+            h('label', null, title,
+              h('input', { type: 'number', inputMode: 'numeric', min: 1, max: pages.total, required: true,
+                value: target, onChange: event => setTarget(event.target.value), autoFocus: true,
+                onFocus: event => event.target.select() })),
+            h('span', null, '/ ' + pages.total),
+            h('button', { type: 'submit', className: 'bs-button' }, t('jumpSubmit')),
+            h('button', { type: 'button', className: 'bs-icon-button', title: t('dismiss'), 'aria-label': t('dismiss'), onClick: close }, h(CloseIcon)),
+          ),
+        ),
+      )
+    }
+
+    function ReaderShell({ t, base, book, pagination, dismissTools, readerTheme, onBack, navigationToggle, controls, children, state, progress, speech, readerState }) {
       const shellRef = useRef(null)
       const chromeRef = useRef(null)
       const [focusMode, setFocusMode] = useState(false)
@@ -4257,6 +4886,7 @@ sup,sub{line-height:0}
         'section',
         {
           ref: shellRef,
+          ...themeProps(readerTheme),
           className: focusMode ? 'bs-root bs-reader bs-reader-focus' : 'bs-root bs-reader',
           'data-focus-mode': focusMode ? 'true' : undefined,
           'aria-label': t('readerLabel', { title: book.title }),
@@ -4266,7 +4896,14 @@ sup,sub{line-height:0}
           ? null
           : h(
               'header',
-              { className: 'bs-reader-bar', ref: chromeRef },
+              {
+                className: 'bs-reader-bar', ref: chromeRef,
+                // A toolbar click can switch tools in one step. Panel buttons
+                // manage their own toggle so a second click still closes them.
+                onClickCapture: event => {
+                  if (!event.target.closest('[data-panel]')) dismissTools()
+                },
+              },
               h('div', { className: 'bs-reader-navigation' },
                 h('button', {
                   type: 'button',
@@ -4274,7 +4911,6 @@ sup,sub{line-height:0}
                   onClick: back,
                   title: t('back'),
                   'aria-label': t('back'),
-                  autoFocus: true,
                 }, h(ArrowLeftIcon, { size: 25 })),
                 navigationToggle,
               ),
@@ -4331,7 +4967,6 @@ sup,sub{line-height:0}
                   },
                   isFullscreen ? h(MinimizeIcon, { size: 20 }) : h(FullscreenIcon, { size: 20 }),
                 ),
-                progress ? h('span', { className: 'bs-control-label bs-percent' }, `${Math.round(progress.percent * 100)}%`) : null,
               ),
             ),
         readerState.saveErrorKey
@@ -4369,11 +5004,12 @@ sup,sub{line-height:0}
                   })
                 : null,
             ),
+        pagination && progress ? h(PageNavigation, { key: pagination.local ? 'chapter' : 'book', t, pages: pagination, progress }) : null,
         focusMode ? null : progress ? h(ReadingProgress, { t, percent: progress.percent, onSeek: progress.onSeek }) : null,
         focusMode
           ? h(
               'div',
-              { className: 'bs-focus-controls', ref: chromeRef },
+              { className: 'bs-focus-controls' },
               h(
                 'button',
                 {
@@ -4390,10 +5026,10 @@ sup,sub{line-height:0}
                 {
                   type: 'button',
                   className: 'bs-icon-button',
+                  'data-exit-focus': true,
                   onClick: () => setFocusMode(false),
                   title: t('exitImmersive'),
                   'aria-label': t('exitImmersive'),
-                  autoFocus: true,
                 },
                 h(MinimizeIcon, { size: 20 }),
               ),
@@ -4409,7 +5045,6 @@ sup,sub{line-height:0}
                 },
                 isFullscreen ? h(MinimizeIcon, { size: 20 }) : h(FullscreenIcon, { size: 20 }),
               ),
-              progress ? h('span', { className: 'bs-control-label bs-percent' }, `${Math.round(progress.percent * 100)}%`) : null,
             )
           : null,
       )
@@ -4437,10 +5072,16 @@ sup,sub{line-height:0}
         const observer = new MutationObserver(() => setTick((value) => value + 1))
         // DSH toggles the dark palette attribute on the body and the resolved
         // color-scheme on the root; custom themes may also repaint root styles.
-        if (document.body) observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+        if (document.body) observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'style', 'class'] })
         const root = document.documentElement
         if (root) observer.observe(root, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] })
-        return () => observer.disconnect()
+        const media = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)')
+        const changed = () => setTick(value => value + 1)
+        media?.addEventListener?.('change', changed)
+        return () => {
+          observer.disconnect()
+          media?.removeEventListener?.('change', changed)
+        }
       }, [])
       return tick
     }
@@ -4449,12 +5090,10 @@ sup,sub{line-height:0}
     // Reading-frame primitives: palette painting, paged columns and page
     // metrics shared by the EPUB and PDF readers.
 
-    function paintFrame(documentNode, settings) {
+    function paintFrame(documentNode, settings, palette) {
       if (!documentNode || !documentNode.documentElement) return
-      const palette = readingPalette()
-      const margins = PAGE_MARGINS[settings.pageMargin] || PAGE_MARGINS.standard
+      const margins = pageMargins(settings.pageMargin)
       const root = documentNode.documentElement
-      const body = documentNode.body
       root.style.setProperty('--bb-font-family', readingFonts ? readingFonts.fontStack(settings) : READER_FONTS[settings.fontFamily] || READER_FONTS.serif)
       if (settings.fontName || (settings.fontFamily && settings.fontFamily !== 'publisher')) {
         root.style.setProperty('--bb-prose-font', root.style.getPropertyValue('--bb-font-family'))
@@ -4475,6 +5114,12 @@ sup,sub{line-height:0}
       root.style.setProperty('--bb-padding-y', margins.scrollY)
       root.style.setProperty('--bb-page-pad-x', margins.pageX)
       root.style.setProperty('--bb-page-pad-y', margins.pageY)
+      paintFrameColors(documentNode, palette)
+    }
+
+    function paintFrameColors(documentNode, palette) {
+      const root = documentNode.documentElement
+      const body = documentNode.body
       root.style.setProperty('--bb-fg', palette.fg)
       root.style.setProperty('--bb-muted', palette.muted)
       root.style.setProperty('--bb-border', palette.border)
@@ -4600,7 +5245,15 @@ sup,sub{line-height:0}
       )
     }
 
-    function PdfReader({ t, book, onBack }) {
+    const PDF_COLOR_MODES = { auto: true, original: true }
+
+    function PdfReader({ t, book, readerTheme, setReaderTheme, onBack }) {
+      const [settingsOpen, setSettingsOpen] = useState(false)
+      const [pdfColors, setPdfColors] = useAppearance('pdfColors', PDF_COLOR_MODES)
+      const tick = useThemeTick()
+      const scheme = useMemo(() => readingPalette(readerTheme).scheme, [readerTheme, tick])
+      // Composite on screen only, leaving PDF.js canvases and zoom untouched.
+      const tint = pdfColors === 'original' || readerTheme === 'white' ? undefined : scheme
       const base = useMemo(() => transportBase(), [])
       const readerState = useReaderState(base, book)
       const [status, setStatus] = useState('loading')
@@ -4981,23 +5634,18 @@ sup,sub{line-height:0}
         [jumpToPage, pdfDocument],
       )
 
+      const wheelBurst = useRef(null)
       useEffect(() => {
-        if (status !== 'ready' || pdfDocument === null) return undefined
-        const onKeyDown = (event) => {
-          if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-          const target = event.target
-          if (target && typeof target.closest === 'function' && target.closest('input,textarea,select,button,[contenteditable="true"]')) return
-          if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
-            event.preventDefault()
-            jumpToPage(currentPageRef.current - 1)
-          } else if (event.key === 'ArrowRight' || event.key === 'PageDown') {
-            event.preventDefault()
-            jumpToPage(currentPageRef.current + 1)
-          }
-        }
+        if (status !== 'ready' || !pdfDocument) return
+        const turn = direction => jumpToPage(currentPageRef.current + direction)
+        const onKeyDown = event => pageShortcut(event, turn)
+        const unbind = viewMode === 'single' && scrollRef.current ? bindPageGestures(scrollRef.current, wheelBurst, turn) : null
         window.addEventListener('keydown', onKeyDown)
-        return () => window.removeEventListener('keydown', onKeyDown)
-      }, [status, pdfDocument, jumpToPage])
+        return () => {
+          window.removeEventListener('keydown', onKeyDown)
+          unbind?.()
+        }
+      }, [status, pdfDocument, jumpToPage, viewMode])
 
       const controls = []
       controls.push(
@@ -5016,25 +5664,18 @@ sup,sub{line-height:0}
           h(BookmarkIcon, { size: 21, filled: Boolean(currentBookmark) }),
         ),
       )
-      controls.push(
-        h(
-          'button',
-          {
-            key: 'bookmark-list',
-            type: 'button',
-            className: 'bs-text-button',
-            onClick: () => setBookmarksOpen((value) => !value),
-            'aria-expanded': bookmarksOpen,
-            title: t('bookmarksTab'),
-          },
-          bookmarks.length > 0 ? `${t('bookmarksTab')} (${bookmarks.length})` : t('bookmarksTab'),
-        ),
-      )
+      const navigationToggle = h('button', {
+        type: 'button', className: 'bs-icon-button',
+        'data-panel': 'bookmarks',
+        onClick: () => { setSettingsOpen(false); setBookmarksOpen(value => !value) },
+        'aria-expanded': bookmarksOpen, 'aria-pressed': bookmarksOpen,
+        title: t('bookmarksTab'), 'aria-label': t('bookmarksTab'),
+      }, h(ListIcon, { size: 23 }))
       controls.push(h('span', { key: 'div0', className: 'bs-divider' }))
       controls.push(
         h(
           'div',
-          { key: 'zoom', style: { display: 'flex', alignItems: 'center', gap: 2 } },
+          { key: 'zoom', className: 'bs-pdf-tools', style: { display: 'flex', alignItems: 'center', gap: 2 } },
           h(
             'button',
             {
@@ -5060,62 +5701,6 @@ sup,sub{line-height:0}
             },
             h(ZoomInIcon, { size: 23 }),
           ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'bs-text-button',
-              onClick: () => applyFitMode('width'),
-              'aria-pressed': fitMode === 'width',
-              title: t('fitWidth'),
-            },
-            t('fitWidth'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'bs-text-button',
-              onClick: () => applyFitMode('page'),
-              'aria-pressed': fitMode === 'page',
-              title: t('fitPage'),
-            },
-            t('fitPage'),
-          ),
-        ),
-      )
-      controls.push(h('span', { key: 'div', className: 'bs-divider' }))
-      controls.push(
-        h(
-          'button',
-          {
-            key: 'prev-page',
-            type: 'button',
-            className: 'bs-icon-button',
-            onClick: () => jumpToPage(currentPage - 1),
-            disabled: status !== 'ready' || pdfDocument === null || currentPage <= 1,
-            title: t('previousPage'),
-            'aria-label': t('previousPage'),
-            'aria-keyshortcuts': 'ArrowLeft PageUp',
-          },
-          h(ChevronLeftIcon, { size: 25 }),
-        ),
-      )
-      controls.push(h('span', { key: 'page', className: 'bs-control-label', 'aria-live': 'polite', 'aria-atomic': 'true' }, pdfDocument ? t('pageOf', { current: currentPage, total: pdfDocument.numPages }) : ''))
-      controls.push(
-        h(
-          'button',
-          {
-            key: 'next-page',
-            type: 'button',
-            className: 'bs-icon-button',
-            onClick: () => jumpToPage(currentPage + 1),
-            disabled: status !== 'ready' || pdfDocument === null || currentPage >= pdfDocument.numPages,
-            title: t('nextPage'),
-            'aria-label': t('nextPage'),
-            'aria-keyshortcuts': 'ArrowRight PageDown',
-          },
-          h(ChevronRightIcon, { size: 25 }),
         ),
       )
       controls.push(
@@ -5132,6 +5717,14 @@ sup,sub{line-height:0}
           viewMode === 'single' ? t('pdfContinuous') : t('pdfSingle'),
         ),
       )
+
+      controls.push(h('button', {
+        key: 'settings', type: 'button', className: 'bs-icon-button',
+        'data-panel': 'settings',
+        onClick: () => { setBookmarksOpen(false); setSettingsOpen(value => !value) },
+        'aria-expanded': settingsOpen, 'aria-pressed': settingsOpen,
+        title: t('readingSettings'), 'aria-label': t('readingSettings'),
+      }, h(SettingsIcon)))
 
       const pages = []
       if (pdfDocument !== null && status === 'ready') {
@@ -5153,10 +5746,21 @@ sup,sub{line-height:0}
         }
       }
 
+      useEffect(() => {
+        if (!bookmarksOpen) return
+        const dismiss = event => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          setBookmarksOpen(false)
+        }
+        document.addEventListener('keydown', dismiss)
+        return () => document.removeEventListener('keydown', dismiss)
+      }, [bookmarksOpen])
+
       const bookmarksPanel = bookmarksOpen
         ? h(
             'div',
-            { className: 'bs-bookmarks-panel' },
+            { className: 'bs-bookmarks-panel', role: 'dialog', 'aria-label': t('bookmarksTab') },
             h(
               'div',
               { className: 'bs-bookmarks-panel-title' },
@@ -5247,9 +5851,18 @@ sup,sub{line-height:0}
           t,
           base,
           book,
+          readerTheme,
           onBack: exitReader,
           readerState,
           controls,
+          navigationToggle,
+          dismissTools: () => { setBookmarksOpen(false); setSettingsOpen(false) },
+          pagination: pdfDocument && {
+            current: currentPage, total: pdfDocument.numPages,
+            label: t('pageOf', { current: currentPage, total: pdfDocument.numPages }),
+            first: currentPage <= 1, last: currentPage >= pdfDocument.numPages,
+            turn: direction => jumpToPage(currentPageRef.current + direction), jump: jumpToPage,
+          },
           state: status === 'ready' && pdfDocument ? t('pdfPages', { total: pdfDocument.numPages }) : undefined,
           progress: status === 'ready' && pdfDocument ? { percent, onSeek: onSeekProgress } : undefined,
           speech: { readAloud, start: startReadAloud, preview: previewReadAloud },
@@ -5268,10 +5881,41 @@ sup,sub{line-height:0}
                 null,
                 h(
                   'div',
-                  { ref: scrollRef, className: 'bs-pdf-scroll', onScroll },
+                  { ref: scrollRef, className: 'bs-pdf-scroll', 'data-tint': tint, 'data-mode': viewMode, 'data-swipe': effectiveZoom <= 1, onScroll },
                   h('div', { className: 'bs-pdf-pages' }, pages),
                 ),
+                bookmarksOpen && h('div', { className: 'bs-popover-backdrop', onClick: () => setBookmarksOpen(false) }),
                 bookmarksPanel,
+                settingsOpen ? h(ReaderSettingsPopover, {
+                  t, readerTheme, setReaderTheme, onClose: () => setSettingsOpen(false),
+                },
+                h('div', { className: 'bs-pdf-fit' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'bs-text-button',
+                      onClick: () => applyFitMode('width'),
+                      'aria-pressed': fitMode === 'width',
+                      title: t('fitWidth'),
+                    },
+                    t('fitWidth'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'bs-text-button',
+                      onClick: () => applyFitMode('page'),
+                      'aria-pressed': fitMode === 'page',
+                      title: t('fitPage'),
+                    },
+                    t('fitPage'),
+                  ),
+                ),
+                h('label', { className: 'bs-setting-toggle' },
+                  h('input', { type: 'checkbox', checked: pdfColors === 'original', onChange: event => setPdfColors(event.target.checked ? 'original' : 'auto') }),
+                  t('pdfOriginalColors'))) : null,
               ),
       )
     }
@@ -5491,7 +6135,7 @@ sup,sub{line-height:0}
       }
     }
 
-    function EpubReader({ t, book, onBack, defaultSettings, discussion, workspaces, discussionWorkspace }) {
+    function EpubReader({ t, book, readerTheme, setReaderTheme, onBack, defaultSettings, discussion, workspaces, discussionWorkspace }) {
       const base = useMemo(() => transportBase(), [])
       const readerState = useReaderState(base, book)
       const [status, setStatus] = useState('loading')
@@ -5507,7 +6151,13 @@ sup,sub{line-height:0}
       const [scrollRatio, setScrollRatio] = useState(0)
       const [settings, setSettings] = useState(() => ({ ...DEFAULT_READING_SETTINGS, ...(defaultSettings || {}) }))
       const [settingsOpen, setSettingsOpen] = useState(false)
-      const [tocOpen, setTocOpen] = useState(true)
+      const [tocOpen, setTocOpen] = useState(() => {
+        try { return localStorage.getItem(TOC_STORAGE_KEY) !== 'closed' } catch { return true }
+      })
+      const [tocQuery, setTocQuery] = useState('')
+      const dismissCompactToc = () => {
+        if (menuHostRef.current?.clientWidth <= 720) setTocOpen(false)
+      }
       const [asideTab, setAsideTab] = useState('toc')
       const [attempt, setAttempt] = useState(0)
       const [pageIndex, setPageIndex] = useState(0)
@@ -5557,7 +6207,8 @@ sup,sub{line-height:0}
       // must not replace the reader settings object identity, or the paged
       // layout effect would reflow the chapter on every input event.
       const annotationStyleRef = useRef(annotationStyle)
-      const palette = useMemo(() => readingPalette(), [themeTick])
+      const palette = useMemo(() => readingPalette(readerTheme), [readerTheme, themeTick])
+      const paletteRef = useRef(palette)
 
       // ----- [frame:highlights] -----
       // Read-aloud paints the spoken sentence as a true colour inversion and
@@ -5618,7 +6269,7 @@ sup,sub{line-height:0}
           return null
         }
         const plan = highlights.buildHighlightPlan({
-          palette: readingPalette(),
+          palette: paletteRef.current,
           readAloud: spoken,
           annotations: resolved,
           chapterIndex: chapter,
@@ -5999,7 +6650,7 @@ sup,sub{line-height:0}
               nextSettings.fontWeight = 0
               nextSettings.fontStyle = 'normal'
             }
-            if (typeof stored.pageMargin !== 'string' && typeof stored.readingWidth === 'string') {
+            if (stored.pageMargin === undefined && typeof stored.readingWidth === 'string') {
               nextSettings.pageMargin = stored.readingWidth === 'wide' ? 'compact' : 'standard'
             }
             // The annotations module is preloaded by now, so the stored style is
@@ -6209,6 +6860,7 @@ sup,sub{line-height:0}
         return () => document.removeEventListener('keydown', onKey)
       }, [annotationOpen])
 
+      const wheelBurst = useRef(null)
       const onFrameLoad = useCallback(() => {
         const frame = frameRef.current
         const documentNode = frame && frame.contentDocument
@@ -6217,7 +6869,7 @@ sup,sub{line-height:0}
         // A chapter swap replaces the frame document: the previous document's
         // ::highlight() rules and registry entries would otherwise leak.
         clearDisplayedHighlights()
-        paintFrame(documentNode, settingsRef.current)
+        paintFrame(documentNode, settingsRef.current, paletteRef.current)
         clientLib('epub-pagination').wrapTables(documentNode)
         displayedChapterRef.current = { document: documentNode, chapter: chapterRef.current }
         // Paint the chapter's annotations before the first sentence arrives.
@@ -6279,20 +6931,15 @@ sup,sub{line-height:0}
             })
           })
         }
-        documentNode.addEventListener('keydown', (event) => {
-          if (event.defaultPrevented || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
-          if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
-            event.preventDefault()
-            turnPageRef.current(-1)
-          } else if (event.key === 'ArrowRight' || event.key === 'PageDown') {
-            event.preventDefault()
-            turnPageRef.current(1)
-          }
-        })
-        if (frameCleanupRef.current) {
-          frameCleanupRef.current()
-          frameCleanupRef.current = null
+        frameCleanupRef.current?.()
+        const unbind = bindPageGestures(documentNode, wheelBurst, direction => turnPageRef.current(direction))
+        const onKeyDown = event => {
+          if (event.key === 'Escape' && !event.defaultPrevented) {
+            const exit = frame.closest('.bs-reader-focus')?.querySelector('[data-exit-focus]')
+            if (exit) { event.preventDefault(); exit.click() }
+          } else pageShortcut(event, turnPageRef.current)
         }
+        documentNode.addEventListener('keydown', onKeyDown)
         const boundChapter = chapterRef.current
         restoringRef.current = false
         layoutPagedFrame(frame, {
@@ -6337,6 +6984,8 @@ sup,sub{line-height:0}
         }
         windowNode.addEventListener('resize', schedulePagedResize)
         frameCleanupRef.current = () => {
+          unbind()
+          documentNode.removeEventListener('keydown', onKeyDown)
           disposed = true
           documentNode.fonts?.removeEventListener('loadingdone', refresh)
           if (chapterRef.current === boundChapter) saveEpubProgress(boundChapter, scrollRatioRef.current, true, positionRatioRef.current)
@@ -6347,13 +6996,21 @@ sup,sub{line-height:0}
         }
       }, [clearDisplayedHighlights, goTo, layoutPagedFrame, repaintHighlights, saveEpubProgress])
 
+      // Recolour in place. Keeping colour out of typography and pagination
+      // prevents a theme switch from saving progress or changing a selection.
+      useLayoutEffect(() => {
+        paletteRef.current = palette
+        const doc = frameRef.current?.contentDocument
+        if (!doc?.documentElement) return
+        paintFrameColors(doc, palette)
+        repaintHighlights(doc)
+      }, [palette, repaintHighlights])
+
       useEffect(() => {
         const frame = frameRef.current
         const documentNode = frame && frame.contentDocument
         if (!documentNode) return
-        paintFrame(documentNode, settings)
-        // A font, size or theme change moves the glyphs; the plan depends on the
-        // palette, so both highlight layers are rebuilt here.
+        paintFrame(documentNode, settings, paletteRef.current)
         repaintHighlights(documentNode)
         layoutPagedFrame(frame, { restoreAnchor: true, save: true })
         let cancelled = false
@@ -6361,7 +7018,7 @@ sup,sub{line-height:0}
           if (!cancelled && frame.contentDocument === documentNode) layoutPagedFrame(frame, { restoreAnchor: true, save: true })
         }).catch(() => undefined)
         return () => { cancelled = true }
-      }, [settings, themeTick, layoutPagedFrame, repaintHighlights])
+      }, [settings, layoutPagedFrame, repaintHighlights])
 
       // Creating or deleting an annotation must repaint without a page turn.
       // The array identity only changes when the Host state actually stores a
@@ -6472,7 +7129,7 @@ sup,sub{line-height:0}
             let pages = 1
             try {
               if (documentNode && windowNode && documentNode.body) {
-                paintFrame(documentNode, settingsRef.current)
+                paintFrame(documentNode, settingsRef.current, paletteRef.current)
                 pagination.wrapTables(documentNode)
                 pagination.configurePagedColumns(documentNode, settingsRef.current.pageSpread)
                 // Match visible-frame pagination after font metrics and layout
@@ -6494,8 +7151,11 @@ sup,sub{line-height:0}
           }
           probe.srcdoc = html
         }
-        measureChapter()
+        // The visible page reacts immediately. Wait for a pause in slider
+        // input before restarting the much more expensive whole-book probe.
+        const timer = setTimeout(measureChapter, 160)
         return () => {
+          clearTimeout(timer)
           cancelled = true
           probe.onload = null
         }
@@ -6586,40 +7246,34 @@ sup,sub{line-height:0}
 
       useEffect(() => {
         if (status !== 'ready') return undefined
-        const onKeyDown = (event) => {
-          if (event.defaultPrevented || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
-          const target = event.target
-          if (
-            target &&
-            typeof target.closest === 'function' &&
-            target.closest('input,textarea,select,button,[contenteditable="true"],.bs-apple-dialog,.bs-rename-dialog,.bs-reader-settings')
-          ) {
-            return
-          }
-          if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
-            event.preventDefault()
-            turnPage(-1)
-          } else if (event.key === 'ArrowRight' || event.key === 'PageDown') {
-            event.preventDefault()
-            turnPage(1)
-          }
-        }
+        const onKeyDown = event => pageShortcut(event, turnPage)
         window.addEventListener('keydown', onKeyDown)
         return () => window.removeEventListener('keydown', onKeyDown)
       }, [status, turnPage])
 
-      const currentPageLabel = (() => {
-        if (data === null || status !== 'ready') return ''
-        const complete = Array.isArray(bookPageCounts) && bookPageCounts.length === data.chapters.length && bookPageCounts.every(value => Number.isInteger(value) && value > 0)
-        const end = Math.min(pageIndex + pageColumns, pageCount)
-        if (!complete) return end > pageIndex + 1
-          ? t('pageRangeOfChapter', { current: pageIndex + 1, end, total: Math.max(1, pageCount) })
-          : t('pageOfChapter', { current: pageIndex + 1, total: Math.max(1, pageCount) })
-        const before = bookPageCounts.slice(0, Math.min(chapter, bookPageCounts.length)).reduce((sum, value) => sum + value, 0)
-        const total = bookPageCounts.reduce((sum, value) => sum + value, 0)
-        return end > pageIndex + 1
-          ? t('pageRangeOf', { current: before + pageIndex + 1, end: before + end, total })
-          : t('pageOf', { current: before + pageIndex + 1, total })
+      // Use the same page counts for the displayed range and the jump field.
+      // During pagination only the visible chapter has reliable coordinates.
+      const pagination = (() => {
+        if (!data || status !== 'ready') return null
+        const complete = Array.isArray(bookPageCounts) && bookPageCounts.length === data.chapters.length &&
+          bookPageCounts.every(value => Number.isInteger(value) && value > 0)
+        const counts = complete ? bookPageCounts : [Math.max(1, pageCount)]
+        const before = complete ? counts.slice(0, chapter).reduce((sum, value) => sum + value, 0) : 0
+        const total = counts.reduce((sum, value) => sum + value, 0)
+        const current = before + pageIndex + 1
+        const end = before + Math.min(pageIndex + pageColumns, pageCount)
+        const key = complete ? (end > current ? 'pageRangeOf' : 'pageOf') : (end > current ? 'pageRangeOfChapter' : 'pageOfChapter')
+        return {
+          current, total, local: !complete, turn: turnPage,
+          label: t(key, end > current ? { current, end, total } : { current, total }),
+          first: pageIndex <= 0 && chapter <= 0,
+          last: pageIndex + pageColumns >= pageCount && chapter >= data.chapters.length - 1,
+          jump: page => {
+            let index = 0
+            while (page > counts[index]) page -= counts[index++]
+            goTo(complete ? index : chapter, '', (page - 1) / Math.max(1, counts[index] - 1))
+          },
+        }
       })()
       const closeDiscussion = () => { discussionClickRef.current = false; setDiscussionState(null) }
       const discussPage = () => {
@@ -6641,7 +7295,7 @@ sup,sub{line-height:0}
             chapter: { path: entry.path, label: entry.label || chapterLabel(t, chapter) },
             sourceRevision: data.sourceRevision,
             pageMode: 'paged',
-            pageLabel: currentPageLabel,
+            pageLabel: pagination?.label || '',
           }
           const snapshotId = crypto.randomUUID()
           let captured = snapshotModule.captureReadingSnapshot(captureInput)
@@ -6686,7 +7340,10 @@ sup,sub{line-height:0}
       const navigationToggle = h('button', {
         type: 'button',
         className: 'bs-icon-button',
-        onClick: () => setTocOpen(value => !value),
+        onClick: () => {
+          try { localStorage.setItem(TOC_STORAGE_KEY, tocOpen ? 'closed' : 'open') } catch {}
+          setTocOpen(!tocOpen)
+        },
         'aria-expanded': tocOpen,
         'aria-controls': tocOpen ? 'bs-epub-navigation' : undefined,
         'aria-pressed': tocOpen,
@@ -6715,6 +7372,7 @@ sup,sub{line-height:0}
           'button',
           {
             key: 'annotation',
+            'data-panel': 'annotation',
             type: 'button',
             className: 'bs-icon-button',
             onClick: () => {
@@ -6737,6 +7395,7 @@ sup,sub{line-height:0}
           'button',
           {
             key: 'settings',
+            'data-panel': 'settings',
             type: 'button',
             className: 'bs-icon-button',
             onClick: () => {
@@ -6754,47 +7413,6 @@ sup,sub{line-height:0}
           ]),
         ),
       )
-      controls.push(h('span', { key: 'div2', className: 'bs-divider' }))
-      controls.push(
-        h(
-          'button',
-          {
-            key: 'prev',
-            type: 'button',
-            className: 'bs-icon-button',
-            onClick: () => turnPage(-1),
-            disabled: data === null || (pageIndex <= 0 && chapter <= 0),
-            title: t('previousPage'),
-            'aria-label': t('previousPage'),
-            'aria-keyshortcuts': 'ArrowLeft PageUp',
-          },
-          h(ChevronLeftIcon, { size: 25 }),
-        ),
-      )
-      controls.push(
-        h(
-          'span',
-          { key: 'count', className: 'bs-control-label', 'aria-live': 'polite', 'aria-atomic': 'true' },
-          currentPageLabel,
-        ),
-      )
-      controls.push(
-        h(
-          'button',
-          {
-            key: 'next',
-            type: 'button',
-            className: 'bs-icon-button',
-            onClick: () => turnPage(1),
-            disabled: data === null || (pageIndex + pageColumns >= pageCount && chapter >= data.chapters.length - 1),
-            title: t('nextPage'),
-            'aria-label': t('nextPage'),
-            'aria-keyshortcuts': 'ArrowRight PageDown',
-          },
-          h(ChevronRightIcon, { size: 25 }),
-        ),
-      )
-
       const sub =
         data === null || status !== 'ready'
           ? undefined
@@ -6986,6 +7604,10 @@ sup,sub{line-height:0}
         if (readingListLib === null) return { total: 0, bookmark: 0, highlight: 0, underline: 0 }
         return readingListLib.countReadingItems(readingMerged)
       }, [readingListLib, readingMerged])
+      const visibleToc = useMemo(() => {
+        const query = tocQuery.trim().toLocaleLowerCase()
+        return query ? toc.filter(entry => entry.label.toLocaleLowerCase().includes(query)) : toc
+      }, [toc, tocQuery])
       const readingTabCount = readingListLib !== null ? readingCounts.total : bookmarks.length
 
       return h(
@@ -6994,10 +7616,13 @@ sup,sub{line-height:0}
           t,
           base,
           book,
+          readerTheme,
           onBack: exitReader,
           readerState,
           navigationToggle,
           controls,
+          pagination,
+          dismissTools: () => { setAnnotationOpen(false); setSettingsOpen(false) },
           state: sub,
           progress: status === 'ready' && data !== null ? { percent, onSeek: onSeekProgress } : undefined,
           speech: { readAloud, start: startReadAloud, preview: previewReadAloud, clearHighlight: clearSpeechHighlight },
@@ -7017,6 +7642,7 @@ sup,sub{line-height:0}
                 h(
                 'div',
                 { ref: menuHostRef, className: 'bs-epub-body', style: { backgroundColor: palette.bg === 'transparent' ? 'var(--dsw-alias-bg-base)' : palette.bg } },
+                tocOpen && h('div', { className: 'bs-toc-shade', onClick: dismissCompactToc }),
                 tocOpen
                   ? h(
                       'aside',
@@ -7047,11 +7673,24 @@ sup,sub{line-height:0}
                           `${t('bookmarksAnnotationsTab')} (${readingTabCount})`,
                         ),
                       ),
+                      asideTab === 'toc' && h('input', {
+                        type: 'search', className: 'bs-reading-search bs-toc-search',
+                        'aria-label': t('searchToc'), placeholder: t('searchToc'), value: tocQuery,
+                        onChange: event => setTocQuery(event.target.value),
+                        onKeyDown: event => {
+                          if (event.key === 'Escape') { event.preventDefault(); setTocQuery('') }
+                          if (!event.nativeEvent.isComposing && event.key === 'Enter' && visibleToc.length) {
+                            goTo(visibleToc[0].chapterIndex, visibleToc[0].anchor, 0)
+                            dismissCompactToc()
+                          }
+                        },
+                      }),
                       h(
                         'div',
                         { className: 'bs-aside-scroll' },
+                        asideTab === 'toc' && !visibleToc.length && tocQuery.trim() && h('div', { className: 'bs-bookmark-empty' }, t('noChapterMatch')),
                         asideTab === 'toc'
-                        ? toc.map((entry, index) =>
+                        ? visibleToc.map((entry, index) =>
                             h(
                               'button',
                               {
@@ -7060,7 +7699,7 @@ sup,sub{line-height:0}
                                 className: 'bs-toc-label',
                                 style: { paddingLeft: `${8 + Math.min(5, entry.depth) * 12}px` },
                                 'aria-current': entry === activeSection ? 'true' : undefined,
-                                onClick: () => goTo(entry.chapterIndex, entry.anchor, 0),
+                                onClick: () => { goTo(entry.chapterIndex, entry.anchor, 0); dismissCompactToc() },
                                 title: entry.label,
                               },
                               entry.label,
@@ -7101,6 +7740,7 @@ sup,sub{line-height:0}
                                   emptyLabel: readingQuery.trim() === '' ? t('noReadingItems') : t('noReadingMatches'),
                                   onSelect: (item) => {
                                     const source = item.source || {}
+                                    dismissCompactToc()
                                     if (item.kind === 'bookmark') jumpToBookmark(source)
                                     else goTo(item.chapterIndex || 0, source.anchor || '', 0, source)
                                   },
@@ -7116,7 +7756,7 @@ sup,sub{line-height:0}
                               : h(BookmarksList, {
                                   t,
                                   bookmarks,
-                                  onSelect: jumpToBookmark,
+                                  onSelect: bookmark => { jumpToBookmark(bookmark); dismissCompactToc() },
                                   onDelete: (bookmark) => readerState.editMark('bookmarks', bookmark.id),
                                 }),
                           ),
@@ -7180,7 +7820,7 @@ sup,sub{line-height:0}
                 settingsOpen
                   ? h(ReaderSettingsPopover, {
                       t,
-                      settings,
+                      settings, defaults: defaultSettings, readerTheme, setReaderTheme,
                       onChange: updateSettings,
                       onClose: () => setSettingsOpen(false),
                     })
@@ -7437,46 +8077,120 @@ sup,sub{line-height:0}
       )
     }
 
-    function ImportMenu({ t, disabled = false, busy = false, onPickFiles, onLinkFolder }) {
+    // Shared by the import button and both shelf layouts. Position against
+    // the clipping container, which can be much smaller than the host window.
+    function useShelfMenu() {
       const [open, setOpen] = useState(false)
-      const wrapRef = useRef(null)
-
-      useEffect(() => {
-        if (!open) return undefined
-        const onPointerDown = (event) => {
-          if (wrapRef.current !== null && !wrapRef.current.contains(event.target)) setOpen(false)
+      const trigger = useRef(null)
+      const menu = useRef(null)
+      const fromEnd = useRef(false)
+      const close = () => {
+        setOpen(false)
+        trigger.current?.focus({ preventScroll: true })
+      }
+      useLayoutEffect(() => {
+        if (!open) return
+        const node = menu.current
+        const button = trigger.current
+        const bounds = button.closest('.bs-scroll,.bs-root')
+        const position = () => {
+          const clip = bounds.getBoundingClientRect()
+          const anchor = button.getBoundingClientRect()
+          if (anchor.bottom <= clip.top || anchor.top >= clip.bottom) { setOpen(false); return }
+          node.style.maxWidth = Math.max(0, bounds.clientWidth - 16) + 'px'
+          node.style.maxHeight = Math.max(0, bounds.clientHeight - 16) + 'px'
+          node.style.top = '0'
+          node.style.left = '0'
+          const rect = node.getBoundingClientRect()
+          const x = Math.max(clip.left + 8, Math.min(anchor.right - rect.width, clip.left + bounds.clientWidth - rect.width - 8))
+          const above = anchor.top - clip.top
+          const below = clip.top + bounds.clientHeight - anchor.bottom
+          const y = below < rect.height + 14 && above > below ? anchor.top - rect.height - 6 : anchor.bottom + 6
+          const top = Math.max(clip.top + 8, Math.min(y, clip.top + bounds.clientHeight - rect.height - 8))
+          node.style.left = (x - rect.left) + 'px'
+          node.style.top = (top - rect.top) + 'px'
         }
-        const onKeyDown = (event) => {
-          if (event.key !== 'Escape' || event.defaultPrevented) return
-          event.preventDefault()
-          event.stopPropagation()
-          setOpen(false)
+        position()
+        const items = node.querySelectorAll('[role=menuitem]')
+        items[fromEnd.current ? items.length - 1 : 0]?.focus({ preventScroll: true })
+        const outside = event => {
+          if (!button.contains(event.target) && !node.contains(event.target)) setOpen(false)
         }
-        document.addEventListener('pointerdown', onPointerDown)
-        document.addEventListener('keydown', onKeyDown)
+        const keys = event => {
+          if (event.defaultPrevented || event.isComposing) return
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            close()
+            return
+          }
+        }
+        const observer = new ResizeObserver(position)
+        observer.observe(bounds)
+        observer.observe(button)
+        document.addEventListener('pointerdown', outside)
+        document.addEventListener('focusin', outside)
+        document.addEventListener('keydown', keys)
+        bounds.addEventListener('scroll', position)
         return () => {
-          document.removeEventListener('pointerdown', onPointerDown)
-          document.removeEventListener('keydown', onKeyDown)
+          observer.disconnect()
+          document.removeEventListener('pointerdown', outside)
+          document.removeEventListener('focusin', outside)
+          document.removeEventListener('keydown', keys)
+          bounds.removeEventListener('scroll', position)
         }
       }, [open])
+      const triggerProps = {
+        ref: trigger, 'aria-haspopup': 'menu', 'aria-expanded': open,
+        onClick: () => { fromEnd.current = false; setOpen(value => !value) },
+        onKeyDown: event => {
+          if (open || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
+          event.preventDefault()
+          fromEnd.current = event.key === 'ArrowUp'
+          setOpen(true)
+        },
+      }
+      return { open, close, triggerProps, menu }
+    }
 
+    function BookActions({ t, book, row, onRename, onEditTags, onGenerateAudio, onAskDelete }) {
+      const { open, close, triggerProps, menu } = useShelfMenu()
+      const item = (label, icon, action) => h('button', {
+        type: 'button', role: 'menuitem', className: label === 'delete' ? 'bs-row-menu-danger' : undefined,
+        onClick: () => { close(); action(book) },
+      }, icon, t(label))
+      return h(React.Fragment, null,
+        h('button', {
+          type: 'button', className: row ? 'bs-row-more' : 'bs-more',
+          title: t('more'), 'aria-label': t('more'), ...triggerProps,
+        }, h(MoreIcon)),
+        open && h('div', { className: row ? 'bs-row-menu' : 'bs-cover-menu', ref: menu, onKeyDown: menuNavigation, role: 'menu', 'aria-label': t('more') },
+          item('rename', svgIcon(16, h('path', { d: 'M4 16 16.7 3.3a2.6 2.6 0 0 1 3.7 3.7L7.7 19.7 3 21zM14.5 5.5l3.7 3.7M12 21h9' })), book => onRename(book, 'title')),
+          item('bookTags', h(TagIcon, { size: 16 }), onEditTags),
+          item('audiobookMenu', h(SpeechIcon, { size: 16 }), onGenerateAudio),
+          h('div', { role: 'separator' }),
+          item('delete', h(TrashIcon, { size: 16 }), onAskDelete),
+        ),
+      )
+    }
+
+    function ImportMenu({ t, disabled = false, busy = false, onPickFiles, onLinkFolder }) {
+      const { open, close, triggerProps, menu } = useShelfMenu()
       const choose = (action) => {
-        setOpen(false)
+        close()
         action()
       }
 
       return h(
         'div',
-        { className: 'bs-import-menu-wrap', ref: wrapRef },
+        { className: 'bs-import-menu-wrap' },
         h(
           'button',
           {
             type: 'button',
             className: 'bs-button bs-button-primary bs-import-trigger',
-            onClick: () => setOpen((value) => !value),
+            ...triggerProps,
             disabled,
-            'aria-haspopup': 'menu',
-            'aria-expanded': open,
             'aria-label': t('import'),
             title: t('import'),
           },
@@ -7487,7 +8201,7 @@ sup,sub{line-height:0}
         open
           ? h(
               'div',
-              { className: 'bs-import-menu', role: 'menu', 'aria-label': t('import') },
+              { className: 'bs-import-menu', ref: menu, onKeyDown: menuNavigation, role: 'menu', 'aria-label': t('import') },
               h(
                 'button',
                 {
@@ -8264,30 +8978,8 @@ sup,sub{line-height:0}
       const coverSrc = bookCoverUrl(book, base)
       const [loadedCover, setLoadedCover] = useState('')
       const [failedCover, setFailedCover] = useState('')
-      const [menuOpen, setMenuOpen] = useState(false)
-      const wrapRef = useRef(null)
       const coverFailed = coverSrc !== '' && failedCover === coverSrc
       const coverLoaded = coverSrc !== '' && loadedCover === coverSrc
-
-      useEffect(() => {
-        if (!menuOpen) return undefined
-        const onPointerDown = (event) => {
-          const node = wrapRef.current
-          if (node !== null && !node.contains(event.target)) setMenuOpen(false)
-        }
-        const onKeyDown = (event) => {
-          if (event.key !== 'Escape' || event.defaultPrevented) return
-          event.preventDefault()
-          event.stopPropagation()
-          setMenuOpen(false)
-        }
-        document.addEventListener('pointerdown', onPointerDown)
-        window.addEventListener('keydown', onKeyDown)
-        return () => {
-          document.removeEventListener('pointerdown', onPointerDown)
-          window.removeEventListener('keydown', onKeyDown)
-        }
-      }, [menuOpen])
 
       const cover = h(
         'span',
@@ -8349,7 +9041,7 @@ sup,sub{line-height:0}
         { className: 'bs-card', 'data-cover-book': missingCoverId(book) },
         h(
           'div',
-          { className: 'bs-cover-wrap', ref: wrapRef },
+          { className: 'bs-cover-wrap' },
           interactive,
           confirming
             ? null
@@ -8358,72 +9050,13 @@ sup,sub{line-height:0}
                 {
                   type: 'button',
                   className: 'bs-delete',
-                  onClick: () => {
-                    setMenuOpen(false)
-                    onAskDelete(book)
-                  },
+                  onClick: () => onAskDelete(book),
                   title: t('delete'),
                   'aria-label': t('deleteBook', { title }),
                 },
                 h(TrashIcon),
               ),
-          confirming
-            ? null
-            : h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'bs-more',
-                  onClick: () => setMenuOpen((value) => !value),
-                  'aria-haspopup': 'menu',
-                  'aria-expanded': menuOpen,
-                  title: t('more'),
-                  'aria-label': t('more'),
-                },
-                h(MoreIcon),
-              ),
-          confirming || !menuOpen
-            ? null
-            : h(
-                'div',
-                { className: 'bs-cover-menu', role: 'menu', 'aria-label': t('more') },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    role: 'menuitem',
-                    onClick: () => {
-                      setMenuOpen(false)
-                      onRename(book, 'title')
-                    },
-                  },
-                  t('rename'),
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    role: 'menuitem',
-                    onClick: () => {
-                      setMenuOpen(false)
-                      onEditTags(book)
-                    },
-                  },
-                  t('bookTags'),
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    role: 'menuitem',
-                    onClick: () => {
-                      setMenuOpen(false)
-                      onGenerateAudio(book)
-                    },
-                  },
-                  t('audiobookMenu'),
-                ),
-              ),
+          !confirming && h(BookActions, { t, book, onRename, onEditTags, onGenerateAudio, onAskDelete }),
         ),
         h(
           'div',
@@ -8459,30 +9092,6 @@ sup,sub{line-height:0}
       const title = shelfTitle(book, t)
       const coverSrc = bookCoverUrl(book, base)
       const [coverFailed, setCoverFailed] = useState(false)
-      const [menuOpen, setMenuOpen] = useState(false)
-      const [menuUp, setMenuUp] = useState(false)
-      const actionsRef = useRef(null)
-
-      useEffect(() => {
-        if (!menuOpen) return undefined
-        const onPointerDown = (event) => {
-          const node = actionsRef.current
-          if (node !== null && !node.contains(event.target)) setMenuOpen(false)
-        }
-        const onKeyDown = (event) => {
-          if (event.key !== 'Escape' || event.defaultPrevented) return
-          event.preventDefault()
-          event.stopPropagation()
-          setMenuOpen(false)
-        }
-        document.addEventListener('pointerdown', onPointerDown)
-        window.addEventListener('keydown', onKeyDown)
-        return () => {
-          document.removeEventListener('pointerdown', onPointerDown)
-          window.removeEventListener('keydown', onKeyDown)
-        }
-      }, [menuOpen])
-
       const thumb = h(
         'span',
         { className: 'bs-row-thumb', style: coverStyle(book) },
@@ -8561,85 +9170,8 @@ sup,sub{line-height:0}
         ),
         h(
           'div',
-          { className: 'bs-row-actions', ref: actionsRef },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'bs-row-more',
-              onClick: () => {
-                const node = actionsRef.current
-                const button = node ? node.querySelector('.bs-row-more') : null
-                const scroller = node ? node.closest('.bs-scroll') : null
-                if (button && scroller) {
-                  // Roughly the height of the three-item menu: flip it above
-                  // the row so the last rows of a short list stay reachable.
-                  setMenuUp(button.getBoundingClientRect().bottom + 120 > scroller.getBoundingClientRect().bottom)
-                }
-                setMenuOpen((value) => !value)
-              },
-              'aria-haspopup': 'menu',
-              'aria-expanded': menuOpen,
-              title: t('more'),
-              'aria-label': t('more'),
-            },
-            h(MoreIcon),
-          ),
-          !menuOpen
-            ? null
-            : h(
-                'div',
-                { className: menuUp ? 'bs-row-menu bs-row-menu-up' : 'bs-row-menu', role: 'menu', 'aria-label': t('more') },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    role: 'menuitem',
-                    onClick: () => {
-                      setMenuOpen(false)
-                      onRename(book, 'title')
-                    },
-                  },
-                  t('rename'),
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    role: 'menuitem',
-                    onClick: () => {
-                      setMenuOpen(false)
-                      onEditTags(book)
-                    },
-                  },
-                  t('bookTags'),
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    role: 'menuitem',
-                    onClick: () => {
-                      setMenuOpen(false)
-                      onGenerateAudio(book)
-                    },
-                  },
-                  t('audiobookMenu'),
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    role: 'menuitem',
-                    className: 'bs-row-menu-danger',
-                    onClick: () => {
-                      setMenuOpen(false)
-                      onAskDelete(book)
-                    },
-                  },
-                  t('delete'),
-                ),
-              ),
+          { className: 'bs-row-actions' },
+          h(BookActions, { t, book, row: true, onRename, onEditTags, onGenerateAudio, onAskDelete }),
         ),
       )
     }
@@ -8670,438 +9202,298 @@ sup,sub{line-height:0}
 
     // ----- [shelf:tags] -----
     // Tag manager and per-book tag assignment.
+    // Match TAG_LIMITS in tags.js, including code points for emoji names.
+    const TAG_LIMITS = { maxTags: 100, maxPerBook: 30, maxNameLength: 32 }
+    function tagMatches(name, query) {
+      const fold = text => text.normalize('NFKC').toLocaleLowerCase()
+      return fold(name).includes(fold(query.trim()))
+    }
+
+    function tagErrorText(t, failure) {
+      const message = failure instanceof Error ? failure.message : String(failure)
+      if (message.includes('already exists')) return t('tagExists')
+      if (message.includes('reserved by a built-in')) return t('tagReserved')
+      if (message.includes('a tag name must')) return t('tagInvalid')
+      return message
+    }
+
+    function TagSearch({ t, value, onChange, autoFocus = false, onEnter, readOnly = false }) {
+      return h('label', { className: 'bs-search bs-tag-search' }, h(SearchIcon),
+        h('input', { type: 'search', className: 'bs-search-input', value, autoFocus, readOnly,
+          placeholder: t('searchTags'), 'aria-label': t('searchTags'),
+          onChange: event => onChange(event.target.value),
+          onKeyDown: event => {
+            if (event.nativeEvent.isComposing || readOnly) return
+            if (event.key === 'Escape' && value) {
+              event.preventDefault()
+              event.stopPropagation()
+              onChange('')
+            } else if (event.key === 'Enter') {
+              event.preventDefault()
+              onEnter?.()
+            }
+          },
+        }))
+    }
+
+    function ShelfCategories({ t, tabs, active, onSelect }) {
+      const tags = tabs.filter(tab => tab.key.startsWith('tag:'))
+      const bar = useRef(null)
+      const [narrow, setNarrow] = useState(false)
+      useLayoutEffect(() => {
+        const node = bar.current
+        const measure = () => setNarrow(node.clientWidth < 760)
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(node)
+        return () => observer.disconnect()
+      }, [])
+      const compact = tags.length > 3 || (narrow && tags.length > 0)
+      const row = compact ? tabs.slice(0, tabs.length - tags.length) : tabs
+      const label = tab => h(React.Fragment, null,
+        h('span', { className: 'bs-tab-label' }, tab.label),
+        h('span', { className: 'bs-tab-count' }, String(tab.count)))
+      return h('div', { ref: bar, className: 'bs-tabs', role: 'group', 'aria-label': t('categories') },
+        h('div', { className: 'bs-status-strip' },
+          row.map(tab => h('button', {
+            key: tab.key, type: 'button', className: 'bs-tab', title: tab.label,
+            'aria-pressed': active === tab.key, onClick: () => onSelect(tab.key),
+          }, label(tab)))),
+        compact && h(TagFilter, { t, tags, active, onSelect }))
+    }
+
+    function TagFilter({ t, tags, active, onSelect }) {
+      const { open, close, triggerProps, menu } = useShelfMenu()
+      const [query, setQuery] = useState('')
+      const selected = tags.find(tag => tag.key === active)
+      const results = tags.filter(tag => tagMatches(tag.label, query))
+      const choose = tag => {
+        onSelect(tag.key === active ? 'all' : tag.key)
+        close()
+      }
+      useEffect(() => { if (!open) setQuery('') }, [open])
+      return h(React.Fragment, null,
+        h('button', { type: 'button', className: 'bs-tab bs-tag-filter', ...triggerProps,
+          'aria-haspopup': 'dialog', 'aria-pressed': Boolean(selected), title: selected?.label || t('filterByTag') },
+          h(TagIcon), h('span', { className: 'bs-tab-label' }, selected?.label || t('filterByTag')),
+          h('span', { className: 'bs-tab-count' }, String(selected?.count ?? tags.length)), h(ChevronDownIcon)),
+        open && h('div', { ref: menu, className: 'bs-tag-filter-panel', role: 'dialog', 'aria-label': t('filterByTag'),
+          onKeyDown: event => {
+            if (event.nativeEvent.isComposing || !['ArrowDown', 'ArrowUp'].includes(event.key)) return
+            const items = Array.from(menu.current.querySelectorAll('input,button'))
+            const index = items.indexOf(event.target)
+            event.preventDefault()
+            items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+          } },
+          h(TagSearch, { t, value: query, onChange: setQuery, autoFocus: true,
+            onEnter: () => { if (results.length) choose(results[0]) } }),
+          h('div', { className: 'bs-tag-filter-list' },
+            results.length ? results.map(tag => h('button', {
+              key: tag.key, type: 'button', 'aria-pressed': active === tag.key, onClick: () => choose(tag),
+            }, h('span', { className: 'bs-tag-name' }, tag.label),
+            h('span', { className: 'bs-tab-count' }, String(tag.count))))
+              : h('p', { className: 'bs-tag-empty' }, t('noTagMatches')))))
+    }
+
+    function TagDialog({ t, title, subtitle, tagCount, onClose, busy, onEscape, children }) {
+      const dialog = useRef(null)
+      useLayoutEffect(() => {
+        const previous = document.activeElement
+        dialog.current?.focus({ preventScroll: true })
+        return () => previous?.focus?.({ preventScroll: true })
+      }, [])
+      useEffect(() => {
+        const escape = event => {
+          if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+          event.preventDefault()
+          event.stopPropagation()
+          if (!busy) (onEscape || onClose)()
+        }
+        window.addEventListener('keydown', escape)
+        return () => window.removeEventListener('keydown', escape)
+      }, [busy, onClose, onEscape])
+      return h(React.Fragment, null,
+        h('div', { className: 'bs-apple-backdrop', onClick: busy ? undefined : onClose }),
+        h('div', { ref: dialog, tabIndex: -1, className: 'bs-apple-dialog bs-tag-dialog bs-tag-window',
+          'data-many': tagCount >= 8,
+          role: 'dialog', 'aria-modal': true, 'aria-label': title, onKeyDown: containTab },
+          h('header', { className: 'bs-apple-head' },
+            h('div', { className: 'bs-apple-heading' },
+              h('h2', { className: 'bs-apple-title' }, title),
+              h('span', { className: 'bs-apple-sub', title: subtitle }, subtitle)),
+            h('button', { type: 'button', className: 'bs-icon-button', disabled: busy,
+              onClick: onClose, title: t('dismiss'), 'aria-label': t('dismiss') }, h(CloseIcon, { size: 16 }))),
+          children))
+    }
+
+    function NewTag({ t, busy, full, onCreate }) {
+      const [name, setName] = useState('')
+      const input = useRef(null)
+      const create = async () => {
+        if (busy || !name.trim()) return
+        if (await onCreate(name.trim())) setName('')
+        input.current?.focus({ preventScroll: true })
+      }
+      if (full) return h('p', { className: 'bs-tag-empty' }, t('tagLibraryFull', { max: TAG_LIMITS.maxTags }))
+      return h('div', { className: 'bs-tag-new' },
+        h('input', { ref: input, type: 'text', className: 'bs-rename-input', value: name, readOnly: busy,
+          placeholder: t('newTagPlaceholder'), 'aria-label': t('newTagPlaceholder'),
+          onChange: event => setName(Array.from(event.target.value).slice(0, TAG_LIMITS.maxNameLength).join('')),
+          onKeyDown: event => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+            event.preventDefault()
+            void create()
+          } }),
+        h('button', { type: 'button', className: 'bs-button', disabled: busy || !name.trim(), onClick: create },
+          h(PlusIcon, { size: 14 }), t('createTag')))
+    }
+
     function BookTagsDialog({ t, book, tags, saving, error, onClose, onSave, onCreateTag }) {
       const [status, setStatus] = useState(book.statusManual ? book.status : 'auto')
       const [selected, setSelected] = useState(() => new Set(Array.isArray(book.tags) ? book.tags : []))
-      const [available, setAvailable] = useState(tags)
-      const [newName, setNewName] = useState('')
+      const [query, setQuery] = useState('')
+      const [onlySelected, setOnlySelected] = useState(false)
       const [creating, setCreating] = useState(false)
       const [createError, setCreateError] = useState('')
-
-      useEffect(() => {
-        setAvailable((current) => {
-          const known = new Set(current.map((tag) => tag.id))
-          const added = tags.filter((tag) => !known.has(tag.id))
-          return added.length === 0 ? current : [...current, ...added]
-        })
-      }, [tags])
-
-      useEffect(() => {
-        const onKeyDown = (event) => {
-          if (event.key !== 'Escape' || event.defaultPrevented) return
-          event.preventDefault()
-          event.stopPropagation()
-          onClose()
-        }
-        window.addEventListener('keydown', onKeyDown)
-        return () => window.removeEventListener('keydown', onKeyDown)
-      }, [onClose])
-
-      const toggle = (id) => {
-        setSelected((current) => {
+      const busy = saving || creating
+      const full = selected.size >= TAG_LIMITS.maxPerBook
+      const toggle = id => {
+        setSelected(current => {
           const next = new Set(current)
           if (next.has(id)) next.delete(id)
-          else next.add(id)
+          else if (next.size < TAG_LIMITS.maxPerBook) next.add(id)
           return next
         })
       }
-
-      const create = async () => {
-        const name = newName.trim()
-        if (name === '' || creating) return
+      useEffect(() => { if (!selected.size) setOnlySelected(false) }, [selected.size])
+      const create = async name => {
+        if (full || busy) return false
         setCreating(true)
         setCreateError('')
         try {
           const tag = await onCreateTag(name)
-          setAvailable((current) => [...current, tag])
-          setSelected((current) => new Set([...current, tag.id]))
-          setNewName('')
+          setSelected(current => new Set([...current, tag.id]))
+          setQuery('')
+          return true
         } catch (failure) {
-          setCreateError(failure instanceof Error ? failure.message : String(failure))
-        } finally {
-          setCreating(false)
-        }
+          setCreateError(tagErrorText(t, failure))
+          return false
+        } finally { setCreating(false) }
       }
-
-      const statusChoices = [
-        ['auto', t('statusAuto')],
-        ...STATUS_CATEGORIES.map((value) => [value, t(STATUS_LABEL_KEYS[value])]),
-      ]
-
-      const submit = (event) => {
-        event.preventDefault()
-        if (saving) return
-        onSave({ status: status === 'auto' ? null : status, tags: Array.from(selected) })
-      }
-
-      return h(
-        React.Fragment,
-        null,
-        h('div', { className: 'bs-apple-backdrop', onClick: saving ? undefined : onClose }),
-        h(
-          'div',
-          {
-            className: 'bs-apple-dialog bs-tag-dialog',
-            role: 'dialog',
-            'aria-modal': 'true',
-            'aria-label': t('bookTags'),
-            onClick: (event) => event.stopPropagation(),
-          },
-          h(
-            'header',
-            { className: 'bs-apple-head' },
-            h(
-              'div',
-              { className: 'bs-apple-heading' },
-              h('h2', { className: 'bs-apple-title' }, t('bookTags')),
-              h('p', { className: 'bs-apple-hint' }, book.title || t('untitled')),
-            ),
-            h(
-              'button',
-              { type: 'button', className: 'bs-icon-button', onClick: onClose, title: t('dismiss'), 'aria-label': t('dismiss') },
-              h(CloseIcon),
-            ),
-          ),
-          h(
-            'form',
-            { className: 'bs-rename-form', onSubmit: submit },
-            h(
-              'div',
-              { className: 'bs-tag-body' },
-              h(
-                'div',
-                { className: 'bs-tag-section' },
-                h('p', { className: 'bs-tag-section-title' }, t('statusLabel')),
-                h(
-                  'div',
-                  { className: 'bs-tag-choices' },
-                  statusChoices.map(([value, label]) =>
-                    h(
-                      'button',
-                      {
-                        key: value,
-                        type: 'button',
-                        className: 'bs-tag-choice',
-                        'aria-pressed': status === value,
-                        onClick: () => setStatus(value),
-                      },
-                      label,
-                    ),
-                  ),
-                ),
-              ),
-              h(
-                'div',
-                { className: 'bs-tag-section' },
-                h('p', { className: 'bs-tag-section-title' }, t('tagsLabel')),
-                available.length === 0
-                  ? h('p', { className: 'bs-tag-empty' }, t('tagsEmpty'))
-                  : h(
-                      'div',
-                      { className: 'bs-tag-choices' },
-                      available.map((tag) =>
-                        h(
-                          'button',
-                          {
-                            key: tag.id,
-                            type: 'button',
-                            className: 'bs-tag-choice',
-                            'aria-pressed': selected.has(tag.id),
-                            onClick: () => toggle(tag.id),
-                          },
-                          tag.name,
-                        ),
-                      ),
-                    ),
-              ),
-              h(
-                'div',
-                { className: 'bs-tag-section' },
-                h('p', { className: 'bs-tag-section-title' }, t('newTagLabel')),
-                h(
-                  'div',
-                  { className: 'bs-tag-new' },
-                  h('input', {
-                    type: 'text',
-                    className: 'bs-rename-input',
-                    value: newName,
-                    maxLength: 32,
-                    placeholder: t('newTagPlaceholder'),
-                    'aria-label': t('newTagPlaceholder'),
-                    onChange: (event) => setNewName(event.target.value),
-                    onKeyDown: (event) => {
-                      if (event.key !== 'Enter') return
-                      event.preventDefault()
-                      void create()
-                    },
-                  }),
-                  h(
-                    'button',
-                    { type: 'button', className: 'bs-button', disabled: creating || newName.trim() === '', onClick: create },
-                    creating ? t('saving') : t('createTag'),
-                  ),
-                ),
-              ),
-              createError !== ''
-                ? h('p', { className: 'bs-rename-error', role: 'alert', style: { margin: '0 18px 10px' } }, createError)
-                : null,
-              error !== ''
-                ? h('p', { className: 'bs-rename-error', role: 'alert', style: { margin: '0 18px 10px' } }, error)
-                : null,
-            ),
-            h(
-              'div',
-              { className: 'bs-apple-foot bs-tag-foot' },
-              h('button', { type: 'button', className: 'bs-button', onClick: onClose, disabled: saving }, t('cancel')),
-              h(
-                'button',
-                { type: 'submit', className: 'bs-button bs-button-primary', disabled: saving },
-                saving ? t('saving') : t('save'),
-              ),
-            ),
-          ),
-        ),
-      )
+      const choices = [['auto', t('statusAuto')], ...STATUS_CATEGORIES.map(value => [value, t(STATUS_LABEL_KEYS[value])])]
+      const visible = tags.filter(tag => (!onlySelected || selected.has(tag.id)) && tagMatches(tag.name, query))
+      return h(TagDialog, { t, tagCount: tags.length, title: t('bookTagsTitle'), subtitle: book.title || t('untitled'), onClose, busy },
+        h('form', { className: 'bs-tag-form', onSubmit: event => {
+          event.preventDefault()
+          if (!busy) onSave({ status: status === 'auto' ? null : status, tags: Array.from(selected) })
+        } },
+          h('div', { className: 'bs-tag-section' },
+            h('p', { className: 'bs-tag-section-title' }, t('statusLabel')),
+            h('div', { className: 'bs-tag-status', role: 'group', 'aria-label': t('statusLabel') },
+              choices.map(([value, label]) => h('button', { key: value, type: 'button', className: 'bs-tag-choice', disabled: busy,
+                'aria-pressed': status === value, onClick: () => setStatus(value) }, label)))),
+          h('div', { className: 'bs-tag-tools' },
+            h(TagSearch, { t, value: query, onChange: setQuery }),
+            h('button', { type: 'button', className: 'bs-tag-choice', disabled: !selected.size,
+              'aria-pressed': onlySelected, onClick: () => { setOnlySelected(!onlySelected); setQuery('') } },
+              t('selectedTags', { count: selected.size }))),
+          h('div', { className: 'bs-tag-options', role: 'group', 'aria-label': t('tagsLabel') },
+            visible.length ? visible.map(tag => h('button', {
+              key: tag.id, type: 'button', className: 'bs-tag-choice', 'aria-pressed': selected.has(tag.id),
+              disabled: busy || (full && !selected.has(tag.id)), onClick: () => toggle(tag.id),
+            }, h('span', { className: 'bs-tag-check', 'aria-hidden': true }, selected.has(tag.id)
+              ? svgIcon(14, h('path', { d: 'M4 12l5 5L20 6', strokeWidth: 3 })) : null),
+            h('span', null, tag.name))) : h('p', { className: 'bs-tag-empty' }, t(tags.length ? 'noTagMatches' : 'tagsEmpty'))),
+          full ? h('p', { className: 'bs-tag-empty', role: 'status' }, t('tagLimit', { max: TAG_LIMITS.maxPerBook }))
+            : tags.length < TAG_LIMITS.maxTags && h(NewTag, { t, busy, onCreate: create }),
+          (error || createError) && h('p', { className: 'bs-rename-error', role: 'alert' }, error || createError),
+          h('div', { className: 'bs-apple-foot bs-tag-foot' },
+            h('button', { type: 'button', className: 'bs-button', onClick: onClose, disabled: busy }, t('cancel')),
+            h('button', { type: 'submit', className: 'bs-button bs-button-primary', disabled: busy }, saving ? t('saving') : t('save')))))
     }
 
-    function TagManagerDialog({ t, tags, books, onClose, onCreate, onRename, onDelete, onChanged }) {
-      const [newName, setNewName] = useState('')
-      const [drafts, setDrafts] = useState(() => Object.fromEntries(tags.map((tag) => [tag.id, tag.name])))
+    function TagManagerDialog({ t, tags, books, onClose, onCreate, onRename, onDelete }) {
+      const [query, setQuery] = useState('')
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
+      const [edit, setEdit] = useState(null)
       const [confirm, setConfirm] = useState(null)
-
-      useEffect(() => {
-        setDrafts((current) => {
-          const next = { ...current }
-          for (const tag of tags) if (!(tag.id in next)) next[tag.id] = tag.name
-          return next
-        })
-      }, [tags])
-
-      useEffect(() => {
-        const onKeyDown = (event) => {
-          if (event.key !== 'Escape' || event.defaultPrevented || busy) return
-          event.preventDefault()
-          event.stopPropagation()
-          onClose()
-        }
-        window.addEventListener('keydown', onKeyDown)
-        return () => window.removeEventListener('keydown', onKeyDown)
-      }, [onClose, busy])
-
-      const counts = (() => {
+      const list = useRef(null)
+      const counts = useMemo(() => {
         const values = new Map()
         for (const book of books) {
-          for (const id of Array.isArray(book.tags) ? book.tags : []) values.set(id, (values.get(id) || 0) + 1)
+          for (const id of book.tags || []) values.set(id, (values.get(id) || 0) + 1)
         }
         return values
-      })()
-
-      const report = (failure) => {
-        setError(failure instanceof Error ? failure.message : String(failure))
-      }
-
-      const create = async () => {
-        const name = newName.trim()
-        if (name === '' || busy) return
+      }, [books])
+      const cancel = () => { setEdit(null); setConfirm(null); setError('') }
+      useLayoutEffect(() => {
+        if (confirm) list.current?.querySelector('.bs-tag-confirm')?.scrollIntoView({ block: 'nearest' })
+      }, [confirm])
+      const run = async action => {
+        if (busy) return false
         setBusy(true)
         setError('')
         try {
-          const tag = await onCreate(name)
-          setDrafts((current) => ({ ...current, [tag.id]: tag.name }))
-          setNewName('')
-          onChanged()
+          const changed = await action()
+          cancel()
+          if (changed?.id) {
+            setQuery('')
+            requestAnimationFrame(() => {
+              const row = Array.from(list.current?.children || []).find(item => item.dataset.id === changed.id)
+              row?.scrollIntoView({ block: 'nearest' })
+            })
+          }
+          return true
         } catch (failure) {
-          report(failure)
-        } finally {
-          setBusy(false)
-        }
+          setError(tagErrorText(t, failure))
+          return false
+        } finally { setBusy(false) }
       }
-
-      const rename = async (tag) => {
-        const name = (drafts[tag.id] || '').trim()
-        if (name === '' || name === tag.name || busy) return
-        setBusy(true)
-        setError('')
-        try {
-          const updated = await onRename(tag.id, name)
-          setDrafts((current) => ({ ...current, [updated.id]: updated.name }))
-          onChanged()
-        } catch (failure) {
-          report(failure)
-        } finally {
-          setBusy(false)
+      const visible = tags.filter(tag => tagMatches(tag.name, query))
+      const row = tag => {
+        const editing = edit?.id === tag.id
+        const count = counts.get(tag.id) || 0
+        const rename = () => {
+          if (!busy && edit.name.trim() && edit.name.trim() !== tag.name) void run(() => onRename(tag.id, edit.name.trim()))
         }
+        return h('div', { key: tag.id, className: 'bs-tag-manage-row', 'data-id': tag.id },
+          editing ? h(React.Fragment, null,
+            h('input', { className: 'bs-rename-input', value: edit.name, autoFocus: true, readOnly: busy,
+              'aria-label': t('tagNameLabel'), onFocus: event => event.target.select(),
+              onChange: event => setEdit({ id: tag.id, name: Array.from(event.target.value).slice(0, TAG_LIMITS.maxNameLength).join('') }),
+              onKeyDown: event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) rename() } }),
+            h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: rename,
+              disabled: busy || !edit.name.trim() || edit.name.trim() === tag.name }, t('save')),
+            h('button', { type: 'button', className: 'bs-button', disabled: busy, onClick: cancel }, t('cancel')))
+          : h(React.Fragment, null,
+              h(TagIcon, { size: 15 }), h('span', { className: 'bs-tag-name' }, tag.name),
+              h('span', { className: 'bs-tag-manage-count' }, t('tagBookCount', { count })),
+              confirm === tag.id
+                ? h('div', { className: 'bs-tag-confirm' },
+                    h('span', null, t('deleteTagHint', { count })),
+                    h('button', { type: 'button', className: 'bs-button', disabled: busy, onClick: cancel }, t('cancel')),
+                    h('button', { type: 'button', className: 'bs-button bs-tag-danger', disabled: busy,
+                      onClick: () => run(() => onDelete(tag.id)) }, t('confirmDeleteTag')))
+                : h(React.Fragment, null,
+                    h('button', { type: 'button', className: 'bs-icon-button', disabled: busy, title: t('renameTag'),
+                      'aria-label': t('renameTag'), onClick: () => { cancel(); setEdit(tag) } },
+                      svgIcon(16, h('path', { d: 'M4 16 16.7 3.3a2.6 2.6 0 0 1 3.7 3.7L7.7 19.7 3 21zM14.5 5.5l3.7 3.7M12 21h9' }))),
+                    h('button', { type: 'button', className: 'bs-icon-button bs-tag-danger', disabled: busy,
+                      onClick: () => { cancel(); setConfirm(tag.id) }, title: t('deleteTag'), 'aria-label': t('deleteTag') },
+                      h(TrashIcon, { size: 16 })))))
       }
-
-      const remove = async (tag) => {
-        if (busy) return
-        setBusy(true)
-        setError('')
-        try {
-          await onDelete(tag.id)
-          setConfirm(null)
-          setDrafts((current) => {
-            const next = { ...current }
-            delete next[tag.id]
-            return next
-          })
-          onChanged()
-        } catch (failure) {
-          report(failure)
-        } finally {
-          setBusy(false)
-        }
-      }
-
-      return h(
-        React.Fragment,
-        null,
-        h('div', { className: 'bs-apple-backdrop', onClick: busy ? undefined : onClose }),
-        h(
-          'div',
-          {
-            className: 'bs-apple-dialog bs-tag-dialog',
-            role: 'dialog',
-            'aria-modal': 'true',
-            'aria-label': t('manageTags'),
-            onClick: (event) => event.stopPropagation(),
-          },
-          h(
-            'header',
-            { className: 'bs-apple-head' },
-            h(
-              'div',
-              { className: 'bs-apple-heading' },
-              h('h2', { className: 'bs-apple-title' }, t('manageTags')),
-              h('p', { className: 'bs-apple-hint' }, t('manageTagsHint')),
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'bs-icon-button',
-                onClick: onClose,
-                title: t('dismiss'),
-                'aria-label': t('dismiss'),
-                disabled: busy,
-              },
-              h(CloseIcon),
-            ),
-          ),
-          h(
-            'div',
-            { className: 'bs-tag-section' },
-            h(
-              'div',
-              { className: 'bs-tag-new' },
-              h('input', {
-                type: 'text',
-                className: 'bs-rename-input',
-                value: newName,
-                maxLength: 32,
-                placeholder: t('newTagPlaceholder'),
-                'aria-label': t('newTagPlaceholder'),
-                onChange: (event) => setNewName(event.target.value),
-                onKeyDown: (event) => {
-                  if (event.key !== 'Enter') return
-                  event.preventDefault()
-                  void create()
-                },
-              }),
-              h(
-                'button',
-                { type: 'button', className: 'bs-button', disabled: busy || newName.trim() === '', onClick: create },
-                t('createTag'),
-              ),
-            ),
-          ),
-          h(
-            'div',
-            { className: 'bs-tag-manage-list' },
-            tags.length === 0
-              ? h('p', { className: 'bs-tag-empty' }, t('tagsEmpty'))
-              : tags.map((tag) =>
-                  h(
-                    'div',
-                    { key: tag.id, className: 'bs-tag-manage-row' },
-                    h('input', {
-                      type: 'text',
-                      className: 'bs-rename-input',
-                      value: drafts[tag.id] ?? tag.name,
-                      maxLength: 32,
-                      'aria-label': t('tagNameLabel'),
-                      onChange: (event) => setDrafts((current) => ({ ...current, [tag.id]: event.target.value })),
-                      onKeyDown: (event) => {
-                        if (event.key !== 'Enter') return
-                        event.preventDefault()
-                        void rename(tag)
-                      },
-                    }),
-                    h('span', { className: 'bs-tag-manage-count' }, t('tagBookCount', { count: counts.get(tag.id) || 0 })),
-                    confirm !== null && confirm.id === tag.id
-                      ? h(
-                          React.Fragment,
-                          null,
-                          h(
-                            'button',
-                            { type: 'button', className: 'bs-button bs-tag-danger', disabled: busy, onClick: () => remove(tag) },
-                            t('confirmDeleteTag'),
-                          ),
-                          h(
-                            'button',
-                            { type: 'button', className: 'bs-button', disabled: busy, onClick: () => setConfirm(null) },
-                            t('cancel'),
-                          ),
-                        )
-                      : h(
-                          React.Fragment,
-                          null,
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'bs-button',
-                              disabled: busy || (drafts[tag.id] ?? tag.name).trim() === tag.name,
-                              onClick: () => rename(tag),
-                            },
-                            t('renameTag'),
-                          ),
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'bs-icon-button bs-tag-danger',
-                              disabled: busy,
-                              onClick: () => setConfirm({ id: tag.id }),
-                              title: t('deleteTag'),
-                              'aria-label': t('deleteTag'),
-                            },
-                            h(TrashIcon),
-                          ),
-                        ),
-                  ),
-                ),
-          ),
-          confirm !== null
-            ? h(
-                'p',
-                { className: 'bs-tag-section bs-tag-empty' },
-                t('deleteTagHint', { count: counts.get(confirm.id) || 0 }),
-              )
-            : null,
-          error !== ''
-            ? h('p', { className: 'bs-rename-error', role: 'alert', style: { margin: '0 18px 10px' } }, error)
-            : null,
-          h(
-            'div',
-            { className: 'bs-apple-foot bs-tag-foot' },
-            h('button', { type: 'button', className: 'bs-button', onClick: onClose, disabled: busy }, t('done')),
-          ),
-        ),
-      )
+      return h(TagDialog, { t, tagCount: tags.length, title: t('manageTags'), subtitle: t('tagCount', { count: tags.length }), busy,
+        onClose, onEscape: edit || confirm ? cancel : null },
+        tags.length > 0 && h('div', { className: 'bs-tag-tools' },
+          h(TagSearch, { t, value: query, readOnly: busy, onChange: value => { cancel(); setQuery(value) } })),
+        h('div', { className: 'bs-tag-manage-list', ref: list },
+          visible.length ? visible.map(row) : h('p', { className: 'bs-tag-empty' }, t(tags.length ? 'noTagMatches' : 'tagsEmpty'))),
+        error && h('p', { className: 'bs-rename-error', role: 'alert' }, error),
+        h('div', { className: 'bs-apple-foot bs-tag-foot' },
+          h(NewTag, { t, busy, full: tags.length >= TAG_LIMITS.maxTags, onCreate: name => run(() => onCreate(name)) })))
     }
+
 
     function FinishBookDialog({ t, book, saving, error, onConfirm, onDismiss }) {
       useEffect(() => {
@@ -9328,6 +9720,8 @@ sup,sub{line-height:0}
     let guideShownThisSession = false
 
     function Bookshelf(props) {
+      const [shelfTheme, setShelfTheme] = useAppearance('shelf')
+      const [readerTheme, setReaderTheme] = useAppearance('reader')
       const t = props.t
       const viewState = props.viewState
       useState(() => {
@@ -9562,6 +9956,8 @@ sup,sub{line-height:0}
         async (id) => {
           const payload = await requestJson(base, `/tags/${id}`, { method: 'DELETE' })
           setTagDefinitions((current) => current.filter((entry) => entry.id !== id))
+          setBooks(current => current?.map(book => book.tags?.includes(id)
+            ? { ...book, tags: book.tags.filter(tag => tag !== id) } : book) ?? current)
           if (category === `tag:${id}`) setCategory('all')
           return payload
         },
@@ -9713,6 +10109,7 @@ sup,sub{line-height:0}
           defaultsRef.current = next
           setDefaultReadingSettings(next)
           writeDefaults(base, next).catch((failure) => {
+            if (next !== defaultsRef.current) return
             setNotice({
               kind: 'error',
               text: t('defaultsSaveFailed', { message: failure instanceof Error ? failure.message : String(failure) }),
@@ -9939,9 +10336,9 @@ sup,sub{line-height:0}
         // Resolve defaults before mounting; an early mount would freeze fallback
         // settings until the next open when the defaults request finishes later.
         if (open.format === 'epub' && defaultReadingSettings === null) {
-          return h('div', { className: 'bs-root' }, h('style', null, CSS), h(ReaderState, { message: t('loading') }))
+          return h('div', { className: 'bs-root', ...themeProps(readerTheme) }, h('style', null, CSS), h(ReaderState, { message: t('loading') }))
         }
-        return h(Reader, { key: open.id, t, book: open, onBack: closeReader, defaultSettings: effectiveDefaults, discussion: props.discussion, workspaces: props.workspaces, discussionWorkspace: presetWorkspace ? presetWorkspace.workspaceId : '' })
+        return h(Reader, { key: open.id, t, book: open, readerTheme, setReaderTheme, onBack: closeReader, defaultSettings: effectiveDefaults, discussion: props.discussion, workspaces: props.workspaces, discussionWorkspace: presetWorkspace ? presetWorkspace.workspaceId : '' })
       }
 
       const count = Array.isArray(books) ? books.length : 0
@@ -10019,6 +10416,7 @@ sup,sub{line-height:0}
         'div',
         {
           className: 'bs-shelf bs-root',
+          ...themeProps(shelfTheme),
           'data-layout': activeLayout,
           onDragEnter,
           onDragOver,
@@ -10133,26 +10531,7 @@ sup,sub{line-height:0}
             ),
           ),
         ),
-        count > 0
-          ? h(
-              'div',
-              { className: 'bs-tabs', role: 'group', 'aria-label': t('categories') },
-              categoryTabs.map((tab) =>
-                h(
-                  'button',
-                  {
-                    key: tab.key,
-                    type: 'button',
-                    className: 'bs-tab',
-                    'aria-pressed': activeCategory === tab.key,
-                    onClick: () => setCategory(tab.key),
-                  },
-                  h('span', null, tab.label),
-                  h('span', { className: 'bs-tab-count' }, String(tab.count)),
-                ),
-              ),
-            )
-          : null,
+        count > 0 ? h(ShelfCategories, { t, tabs: categoryTabs, active: activeCategory, onSelect: setCategory }) : null,
         count > 0
           ? h(
               'div',
@@ -10358,6 +10737,7 @@ sup,sub{line-height:0}
               t,
               base,
               onClose: () => setSettingsOpen(false),
+              shelfTheme, setShelfTheme, readerTheme, setReaderTheme,
               defaults: effectiveDefaults,
               onDefaultsChange: updateDefaultSettings,
               workspaces: props.workspaces,
@@ -10432,7 +10812,6 @@ sup,sub{line-height:0}
               onCreate: createTag,
               onRename: renameTag,
               onDelete: deleteTag,
-              onChanged: () => setReload((value) => value + 1),
             })
           : null,
         guideOpen
@@ -10856,7 +11235,7 @@ sup,sub{line-height:0}
       readingProgress: 'Reading progress',
       finishedReading: 'Finished',
       statusLabel: 'Status',
-      statusAuto: 'Follow progress',
+      statusAuto: 'Auto',
       statusUnread: 'Unread',
       statusReading: 'Reading',
       statusFinished: 'Finished',
@@ -10925,7 +11304,7 @@ sup,sub{line-height:0}
       readingProgress: '阅读进度',
       finishedReading: '已读完',
       statusLabel: '状态',
-      statusAuto: '跟随阅读进度',
+      statusAuto: '跟随进度',
       statusUnread: '未读',
       statusReading: '正在阅读',
       statusFinished: '已读完',

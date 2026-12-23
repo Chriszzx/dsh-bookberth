@@ -5,6 +5,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sanitizeFontSettings, fontStack, readFontMetadata } from '../assets/reading-fonts.mjs'
+import { sanitizeSettings } from '../host/states.js'
 import { applyTestHost as apply } from './helpers/host-context.mjs'
 
 export function fontBlob({ weight = 400, italic = false, axes = [] } = {}) {
@@ -96,4 +97,15 @@ test('font selection and styles survive real default and per-book HTTP persisten
   assert.deepEqual(saved.state.settings, { ...settings, fontStyle: 'italic' })
   await update('/settings', { fontFamily: 'sans', fontName: 'bad\nfont', fontWeight: -1, fontStyle: 'invalid' })
   assert.deepEqual((await (await fetch(origin + '/settings')).json()).settings, { fontFamily: 'sans' })
+})
+
+test('reading controls retain named margins and bound numeric input', () => {
+  for (const pageMargin of ['standard', 'compact', 'fill', 8, 36, 72]) {
+    assert.deepEqual(sanitizeSettings({ pageMargin }), { pageMargin })
+  }
+  for (const pageMargin of [null, '40px', false, {}, Infinity]) {
+    assert.equal(sanitizeSettings({ pageMargin }).pageMargin, undefined)
+  }
+  assert.deepEqual(sanitizeSettings({ pageMargin: 400, lineHeight: 3, fontSize: 45 }), { pageMargin: 72, lineHeight: 2.5, fontSize: 30 })
+  assert.deepEqual(sanitizeSettings({ pageMargin: -4, lineHeight: 1, fontSize: 5 }), { pageMargin: 8, lineHeight: 1.2, fontSize: 12 })
 })
