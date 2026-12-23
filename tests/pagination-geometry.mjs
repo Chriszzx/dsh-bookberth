@@ -196,11 +196,16 @@ try {
  })()`)
  // Dragging only previews the new position until the pointer is released.
  const bar=await evaluate("(()=>{const r=document.querySelector('.bs-progress').getBoundingClientRect();return {x:r.x+r.width*.3,y:r.y+r.height/2}})()")
- await command('Input.dispatchMouseEvent',{type:'mousePressed',...bar,button:'left',clickCount:1})
- await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:bar.x+40,y:bar.y,buttons:1})
- await evaluate("until(()=>!!document.querySelector('.bs-seek-preview'))")
+ // Move out of the chapter iframe before pressing. Send the complete
+ // button state so Chrome can maintain pointer capture throughout the drag.
+ await command('Input.dispatchMouseEvent',{type:'mouseMoved',...bar,buttons:0})
+ await evaluate("until(()=>document.querySelector('.bs-progress').matches(':hover'),{message:'the progress bar receives the pointer before dragging'})")
+ await command('Input.dispatchMouseEvent',{type:'mousePressed',...bar,button:'left',buttons:1,clickCount:1})
+ await evaluate("until(()=>document.querySelector('.bs-seek-preview')?.textContent==='30%',{message:'press starts a seek preview'})")
+ await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:bar.x+40,y:bar.y,button:'left',buttons:1})
+ await evaluate("until(()=>parseInt(document.querySelector('.bs-seek-preview')?.textContent)>30,{message:'drag updates the preview'})")
  assert.equal((await evaluate('mountedInspect()')).scroll,0,'previewing a seek leaves the current spread in place')
- await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:bar.x+40,y:bar.y,button:'left',clickCount:1})
+ await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:bar.x+40,y:bar.y,button:'left',buttons:0,clickCount:1})
  await evaluate(`(async()=>{
    await until(()=>inspect().scroll>0&&!document.querySelector('.bs-seek-preview'))
    document.querySelector('.bs-progress').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}))
