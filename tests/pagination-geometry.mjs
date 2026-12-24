@@ -88,7 +88,10 @@ window.settled=async()=>{
   // This resize matrix uses one spine entry: the asynchronous book count
   // must catch up with the visible chapter before comparing them.
   const total=Number(s.label.match(/total=([0-9]+)/)?.[1]);
-  const counted=total===Math.ceil((s.scrollWidth-1)/step)-(s.padded?1:0);
+  // In a single-chapter fixture the provisional chapter total can already
+  // match the book total while the reader still shows a chapter-only label.
+  const bookLabel=s.label.startsWith('pageOf(')||s.label.startsWith('pageRangeOf(');
+  const counted=bookLabel&&total===Math.ceil((s.scrollWidth-1)/step)-(s.padded?1:0);
   if(s.visible>0&&!s.leaks.length&&aligned&&counted){
    if(signature!==last)stableAt=Date.now();
    else if(Date.now()-stableAt>=SETTLE_MS)return s;
