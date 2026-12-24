@@ -538,15 +538,21 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-rename-error{margin:0;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
 .bs-rename-foot{justify-content:flex-end}
 .bs-apple-sub{margin:2px 0 0;font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bs-audiobook-dialog{width:min(540px,calc(100vw - 28px));max-height:calc(100vh - 40px)}
-.bs-audiobook-body{display:flex;flex-direction:column;gap:12px;padding:10px 18px 14px;min-height:0;overflow:auto}
-.bs-audiobook-fields{display:flex;flex-wrap:wrap;gap:10px}
-.bs-audiobook-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
-.bs-audiobook-item{display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}
-.bs-audiobook-label{font-size:11px;line-height:1.4;color:var(--dsw-alias-label-secondary)}
-.bs-audiobook-value{font-size:13px;line-height:1.4;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bs-audiobook-hint{display:flex;align-items:center;gap:6px;margin:0;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
-.bs-audiobook-link{padding:0;border:0;background:none;font:inherit;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-brand-primary);text-decoration:underline;cursor:pointer}
+.bs-apple-dialog.bs-settings-dialog.bs-audiobook-dialog{top:50%;transform:translate(-50%,-50%);max-height:calc(100% - 36px)}
+.bs-audiobook-body{grid-auto-rows:max-content}
+.bs-audiobook-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.bs-audiobook-item{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;min-width:0;padding:10px 0;flex-wrap:wrap}
+.bs-audiobook-item:nth-child(n+3){border-top:1px solid var(--dsw-alias-border-l1)}
+.bs-audiobook-label{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.bs-audiobook-value{font-weight:500;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.bs-audiobook-value+span{width:100%;text-align:right}
+.bs-audiobook-hint{display:flex;align-items:center;gap:6px;margin:0}
+.bs-audiobook-link{display:flex;align-items:center;gap:4px;margin-right:auto;padding:6px 0;border:0;background:none;font:inherit;color:var(--dsw-alias-brand-primary);cursor:pointer}
+.bs-audiobook-link:hover{text-decoration:underline}
+@container (max-width:500px){
+  .bs-audiobook-grid{grid-template-columns:minmax(0,1fr)}
+  .bs-audiobook-item+.bs-audiobook-item{border-top:1px solid var(--dsw-alias-border-l1)}
+}
 .bs-audiobook-progress{height:6px;border-radius:999px;background:var(--dsw-alias-border-l1);overflow:hidden}
 .bs-audiobook-progress-fill{height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary);transition:width .2s ease}
 .bs-audiobook-done{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
@@ -622,7 +628,6 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .bs-button-primary{background:var(--dsw-alias-button-primary-fill);box-shadow:none;color:var(--dsw-alias-label-primary-foreground)}
 .bs-button-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);filter:none}
-.bs-audiobook-item{background:var(--dsw-alias-bg-module-platform);border-color:transparent}
 
 /* Only override tokens inside a pinned shelf or reader. Host menus and other
    panels retain the live DSH theme, including when two readers are mounted. */
@@ -880,7 +885,7 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-apple-head .bs-icon-button,.bs-reader :is(.bs-settings-head,.bs-bookmarks-panel-title) .bs-icon-button{background:var(--dsw-alias-interactive-bg-hover);border-radius:50%}
 .bs-apple-hint,.bs-audiobook-hint,.bs-rename-label,.bs-tag-section-title,.bs-apple-sub{font-size:12px;line-height:1.55}
 .bs-apple-foot{padding-block:12px;flex-wrap:wrap}
-.bs-apple-dialog .bs-rename-input,.bs-apple-dialog .bs-setting-select,.bs-apple-dialog .bs-setting-input,.bs-audiobook-item,.bs-apple-notice,.bs-guide-shortcut kbd{border-radius:10px}
+.bs-apple-dialog .bs-rename-input,.bs-apple-dialog .bs-setting-select,.bs-apple-dialog .bs-setting-input,.bs-apple-notice,.bs-guide-shortcut kbd{border-radius:10px}
 .bs-apple-dialog .bs-rename-input{min-width:0;min-height:34px;background:var(--dsw-alias-bg-base)}
 .bs-apple-row{border-radius:11px;border-bottom-color:transparent}
 .bs-apple-row:hover,.bs-tag-manage-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
@@ -1662,6 +1667,14 @@ sup,sub{line-height:0}
         console.error('bookshelf: PDF worker bootstrap failed', failure)
         return { worker: null, blobUrl: '' }
       }
+    }
+
+    function releasePdfWorker(pdfjs, handle) {
+      if (!handle) return
+      const { worker, blobUrl } = handle
+      if (worker && pdfjs.GlobalWorkerOptions.workerPort === worker) pdfjs.GlobalWorkerOptions.workerPort = null
+      worker?.terminate()
+      if (blobUrl) URL.revokeObjectURL(blobUrl)
     }
 
     function loadEpubModule(base) {
@@ -3445,7 +3458,7 @@ sup,sub{line-height:0}
       return list.length > 0 ? list[0].id : ''
     }
 
-    function VoiceSelect({ t, provider, voices, value, defaultVoice, onChange }) {
+    function VoiceSelect({ t, provider, voices, value, defaultVoice, onChange, disabled = false }) {
       const [language, setLanguage] = useState('')
       const languages = [...new Set((voices || []).map((voice) => speechLanguageCode(voice.lang)).filter((code) => code !== ''))].sort()
       const visible = languages.length === 0
@@ -3473,7 +3486,7 @@ sup,sub{line-height:0}
               h('select', {
                 className: 'bs-tts-select',
                 value: language,
-                'aria-label': 'ttsLanguage',
+                'aria-label': 'ttsLanguage', disabled,
                 onChange: (event) => setLanguage(event.target.value),
               }, [h('option', { key: 'all', value: '' }, t('ttsAllLanguages'))].concat(
                 languages.map((code) => h('option', { key: code, value: code }, speechLanguageName(code))),
@@ -3487,7 +3500,7 @@ sup,sub{line-height:0}
           h('select', {
             className: 'bs-tts-select',
             value: current,
-            'aria-label': 'ttsVoice',
+            'aria-label': 'ttsVoice', disabled,
             onChange: (event) => onChange(event.target.value),
           }, [
             h('option', { key: 'auto', value: '' }, t('ttsVoiceAuto')),
@@ -3735,20 +3748,19 @@ sup,sub{line-height:0}
 .bs-moss{display:grid;flex:1 1 100%;gap:10px;min-width:0;padding:13px 0;font-size:13px;color:var(--dsw-alias-label-primary)}
 .bs-moss-head,.bs-moss-line,.bs-moss-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .bs-moss-head strong{font-size:14px;font-weight:600}
-.bs-moss small,.bs-moss-note{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
-.bs-moss .bs-moss-note{margin:0}
+.bs-moss small{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 .bs-moss-line select{flex:0 1 62%;min-width:0;max-width:100%;margin:0;padding:6px 8px;font:inherit;color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}
 .bs-moss-actions{justify-content:flex-start}
-.bs-moss button,.bs-moss-shortcut{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 11px;line-height:1.5;font-size:12.5px;font-weight:500;border-radius:9px;cursor:pointer;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:inherit}
+.bs-moss button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 11px;line-height:1.5;font-size:12.5px;font-weight:500;border-radius:9px;cursor:pointer;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:inherit}
 .bs-moss button:disabled{opacity:.55;cursor:default}
 .bs-moss .bs-moss-primary{color:var(--dsw-alias-label-primary-foreground,#fff);background:var(--dsw-alias-brand-primary);border-color:transparent}
-.bs-moss button:not(:disabled):hover,.bs-moss-shortcut:hover{filter:brightness(.92)}
+.bs-moss button:not(:disabled):hover{filter:brightness(.92)}
 .bs-moss .bs-moss-remove{border:none;color:var(--dsw-alias-label-secondary);margin-left:auto}
 .bs-moss [role=alert]{color:var(--dsw-alias-state-error-primary)}
 .bs-moss progress{display:block;width:100%;height:7px;accent-color:var(--dsw-alias-brand-primary)}
-.bs-moss-shortcut{width:100%;justify-content:space-between;text-align:left;padding:10px 12px;margin:0 0 10px;gap:12px;background:var(--dsw-alias-bg-layer-1)}
-.bs-moss-shortcut small{display:block;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary);margin-top:2px}
-.bs-moss-shortcut svg{flex:none}
+.bs-moss-shortcut{display:flex;align-items:center;min-height:44px;width:100%;gap:6px;padding:6px 0;border:0;border-top:1px solid var(--dsw-alias-border-l1);background:none;color:inherit;font:inherit;cursor:pointer}
+.bs-moss-shortcut span{margin-left:auto;color:var(--dsw-alias-label-secondary)}
+.bs-moss-shortcut:hover span{color:var(--dsw-alias-brand-primary)}
 .bs-cfg .bs-moss{padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
 .bs-moss-advanced>summary{cursor:pointer;font-size:13px;font-weight:500;padding:10px 0}
 .bs-moss-advanced[open]>div{display:grid;gap:12px;min-width:0}
@@ -3867,11 +3879,10 @@ sup,sub{line-height:0}
       const button = (label, click, className) => h('button', { type: 'button', onClick: click, disabled: busy, className }, t(label))
       const percent = Math.floor(100 * state?.bytes / (state?.total || 1))
       return h('section', { className: 'bs-moss', 'data-phase': phase || 'loading', 'aria-label': t('voiceMoss') },
-        h('div', { className: 'bs-moss-head' }, h('strong', null, t('voiceMoss')),
+        h('div', { className: 'bs-moss-head' }, h('strong', null, t(standalone ? 'voiceMoss' : 'offlineModel')),
           h('small', null, ready ? t(state.active ? 'mossEnabled' : 'mossInstalled') : t('mossSize'))),
-        h('p', { className: 'bs-moss-note' }, t(ready ? 'mossPrivate' : 'mossIntro')),
         !ready && select('mossSource', source, setSource, [
-          { id: 'modelscope', label: t('mossChina') }, { id: 'huggingface', label: 'Hugging Face' },
+          { id: 'modelscope', label: 'ModelScope' }, { id: 'huggingface', label: 'Hugging Face' },
         ]),
         select('ttsVoice', voice, id => { stop(); setVoice(id); onVoice?.(id) },
           provider.voices.map(v => ({ ...v, label: t('moss' + v.id) }))),
@@ -3894,7 +3905,27 @@ sup,sub{line-height:0}
       )
     }
 
-    function TtsConfigFields({ t, base, onMossRefresh, providers, secrets, draft, onChange, localLib = null, localCaps = null, localProbing = false, localClient = null, localDirty = false, localSaved = null }) {
+    function speechProviderOptions(providers, t) {
+      const groups = [
+        ['voiceDevice', ['macos', 'windows', 'moss']],
+        ['voiceOnline', ['edge', 'deepseek']],
+        ['voiceAdvanced', ['local', 'openai']],
+      ]
+      return groups.map(([group, ids]) => {
+        const items = providers.filter(item => ids.includes(item.id))
+        return items.length ? h('optgroup', { label: t(group), key: group },
+          items.map(item => h('option', {
+            key: item.id, value: item.id, disabled: item.available === false,
+          }, speechProviderLabel(t, item)))) : null
+      })
+    }
+
+    function speechSpeedOptions(speed) {
+      return [...new Set([0.75, 1, 1.25, 1.5, 2, speed])].sort((a, b) => a - b)
+        .map(value => h('option', { key: value, value: String(value) }, `${value}×`))
+    }
+
+    function TtsConfigFields({ t, base, manageOffline = false, onMossRefresh, providers, secrets, draft, onChange, localLib = null, localCaps = null, localProbing = false, localClient = null, localDirty = false, localSaved = null }) {
       const provider = providers.find((item) => item.id === draft.provider)
       const voices = provider ? provider.voices || [] : []
       const moss = providers.find(item => item.id === 'moss' && item.available)
@@ -3921,24 +3952,13 @@ sup,sub{line-height:0}
               }
               onChange(next)
             },
-          }, [
-            ['voiceDevice', ['macos', 'windows', 'moss']],
-            ['voiceOnline', ['edge', 'deepseek']],
-            ['voiceAdvanced', ['local', 'openai']],
-          ].map(([group, ids]) => h('optgroup', { label: t(group), key: group },
-            providers.filter(item => ids.includes(item.id)).map(item => h('option', {
-              key: item.id, value: item.id, disabled: item.available === false,
-            }, speechProviderLabel(t, item)))))),
+          }, speechProviderOptions(providers, t)),
         ),
         moss && h('style', null, MOSS_CSS),
         moss && draft.provider === 'moss' && h(MossPanel, {
           base, t, provider: moss, initialVoice: draft.moss.voice, onRefresh: onMossRefresh,
           onVoice: voice => onChange({ ...draft, moss: { voice } }),
         }),
-        moss && draft.provider !== 'moss' && h('button', {
-          type: 'button', className: 'bs-moss-shortcut', onClick: () => onChange({ ...draft, provider: 'moss' }),
-        }, h(SpeechIcon, { size: 20 }), h('span', { style: { flex: 1 } },
-          t('voiceMoss'), h('small', null, t(moss.configured ? 'mossSwitch' : 'mossIntro'))), h(ChevronRightIcon, { size: 15 })),
         draft.provider === 'local' && h('p', { className: 'bs-settings-hint' }, t('localSectionHint')),
         (draft.provider === 'macos' || draft.provider === 'windows')
           ? h(VoiceSelect, {
@@ -4078,8 +4098,11 @@ sup,sub{line-height:0}
             value: String(draft.speed),
             'aria-label': 'ttsSpeed',
             onChange: (event) => onChange({ ...draft, speed: Number(event.target.value) }),
-          }, [0.75, 1, 1.25, 1.5, 2].map((value) => h('option', { key: value, value: String(value) }, `${value}×`))),
+          }, speechSpeedOptions(draft.speed)),
         ),
+        manageOffline && moss && draft.provider !== 'moss' && h('button', {
+          type: 'button', className: 'bs-moss-shortcut', onClick: () => onChange({ ...draft, provider: 'moss' }),
+        }, t('offlineModel'), h('span', null, 'MOSS · ', t(moss.configured ? 'mossInstalled' : 'mossNotInstalled')), h(ChevronRightIcon, { size: 14 })),
       )
     }
 
@@ -4792,7 +4815,7 @@ sup,sub{line-height:0}
               draft === null || panel === null
                 ? h('p', { className: 'bs-settings-hint' }, t('ttsLoading'))
                 : h(TtsConfigFields, {
-                    t,
+                    t, manageOffline: true,
                     base, onMossRefresh: async () => {
                       const latest = await requestJson(base, '/tts/capabilities')
                       setPanel(latest)
@@ -5673,23 +5696,9 @@ sup,sub{line-height:0}
         let pdfjs = null
         let loadingTask = null
         let pdfWorker = null
-        let blobUrl = ''
         const releaseWorker = () => {
-          if (pdfjs !== null && pdfWorker !== null && pdfjs.GlobalWorkerOptions.workerPort === pdfWorker) {
-            pdfjs.GlobalWorkerOptions.workerPort = null
-          }
-          if (pdfWorker !== null) {
-            try {
-              pdfWorker.terminate()
-            } catch {
-              // Already terminated by the loading task.
-            }
-            pdfWorker = null
-          }
-          if (blobUrl !== '') {
-            URL.revokeObjectURL(blobUrl)
-            blobUrl = ''
-          }
+          releasePdfWorker(pdfjs, pdfWorker)
+          pdfWorker = null
         }
         const dispose = () => {
           if (cancelled) return
@@ -5723,9 +5732,7 @@ sup,sub{line-height:0}
             pdfjs = pdfjsModule
             const input = await source.loadPdfSource(pdfjs, resourceUrl(base, `${API_ROOT}/books/${book.id}/file`), controller, fail)
             if (cancelled) return
-            const created = await createPdfWorker(pdfjs, base)
-            pdfWorker = created.worker
-            blobUrl = created.blobUrl
+            pdfWorker = await createPdfWorker(pdfjs, base)
             if (cancelled) {
               releaseWorker()
               return
@@ -9135,16 +9142,18 @@ sup,sub{line-height:0}
       }
       if (book.format === 'pdf') {
         const [pdfjs, textIndex] = await Promise.all([loadPdfjs(base), loadClientLib(base, 'text-index')])
-        const loading = pdfjs.getDocument({
-          data: bytes,
-          cMapUrl: absoluteServiceUrl(base, `${ASSET_ROOT}/cmaps/`),
-          cMapPacked: true,
-          standardFontDataUrl: absoluteServiceUrl(base, `${ASSET_ROOT}/standard_fonts/`),
-          wasmUrl: absoluteServiceUrl(base, `${ASSET_ROOT}/wasm/`),
-          isEvalSupported: false,
-        })
-        const document = await loading.promise
+        const handle = await createPdfWorker(pdfjs, base)
+        let loading
         try {
+          loading = pdfjs.getDocument({
+            data: bytes,
+            cMapUrl: absoluteServiceUrl(base, `${ASSET_ROOT}/cmaps/`),
+            cMapPacked: true,
+            standardFontDataUrl: absoluteServiceUrl(base, `${ASSET_ROOT}/standard_fonts/`),
+            wasmUrl: absoluteServiceUrl(base, `${ASSET_ROOT}/wasm/`),
+            isEvalSupported: false,
+          })
+          const document = await loading.promise
           const parts = []
           for (let number = 1; number <= document.numPages; number += 1) {
             const page = await document.getPage(number)
@@ -9153,7 +9162,8 @@ sup,sub{line-height:0}
           }
           return parts.join('\n\n')
         } finally {
-          void loading.destroy().catch(() => undefined)
+          if (loading) await loading.destroy().catch(() => undefined)
+          releasePdfWorker(pdfjs, handle)
         }
       }
       return ''
@@ -9173,15 +9183,32 @@ sup,sub{line-height:0}
       return number >= 0.01 ? number.toFixed(2) : number.toFixed(4)
     }
 
-    // DeepSeek renders a book into one WAV. The dialog shows the estimate before
+    // The dialog shows the whole-book estimate before
     // anything is synthesised; the render then runs in the Host, so closing the
     // dialog does not stop it.
     function AudiobookDialog({ t, base, book, onClose, onOpenSettings }) {
       const [phase, setPhase] = useState('extracting')
       const [plan, setPlan] = useState(null)
       const [providers, setProviders] = useState([])
-      const [provider, setProvider] = useState('deepseek')
-      const [voice, setVoice] = useState('stella')
+      const [provider, setProvider] = useState('')
+      const [voice, setVoice] = useState('')
+      const preferences = useRef({})
+      const language = useRef('')
+
+      function savedVoice(item) {
+        const settings = preferences.current
+        const voices = item.voices || []
+        if (item.supports?.autoVoice && (settings.autoVoice || settings.provider !== item.id)) return ''
+        const id = resolveSpeechVoice({ provider: item.id, voices, settings, language: language.current })
+        return voices.some(v => v.id === id) ? id : voices[0]?.id || ''
+      }
+
+      function renderVoice(item, id) {
+        if (id || !item.supports?.autoVoice) return id
+        const voices = item.voices || []
+        return pickVoiceForLanguage(voices, language.current) || voices[0]?.id || ''
+      }
+
       const [speed, setSpeed] = useState(1)
       const [job, setJob] = useState(null)
       const [error, setError] = useState('')
@@ -9211,21 +9238,25 @@ sup,sub{line-height:0}
             const capabilities = await requestJson(base, '/tts/capabilities')
             const available = (capabilities.providers || []).filter(item =>
               item.available !== false && item.id !== 'local' && (item.id !== 'moss' || item.configured))
-            const offline = capabilities.settings?.provider === 'moss' && available.some(item => item.id === 'moss')
-            const initialProvider = offline ? 'moss' : 'deepseek'
-            const initialVoice = offline ? capabilities.settings.moss.voice : 'stella'
-            const selected = available.find(item => item.id === initialProvider)
             if (cancelled) return
-            setProviders(available)
-            setProvider(initialProvider)
-            setVoice(initialVoice)
-            if (selected && selected.configured === false) setError(t('audiobookNoKey'))
+            const settings = capabilities.settings || {}
+            const selected = available.find(item => item.id === settings.provider)
+              || available.find(item => item.id === capabilities.defaultProvider)
+            if (!selected) throw new Error(t('audiobookNoKey'))
             const text = await extractBookText(base, book)
             if (cancelled) return
             if (text.trim() === '') throw new Error(t('audiobookNoText'))
+            preferences.current = settings
+            language.current = detectSpeechLanguage(text.slice(0, 8000))
+            const initialVoice = savedVoice(selected)
+            const initialSpeed = settings.speed || 1
+            setProviders(available)
+            setProvider(selected.id)
+            setVoice(initialVoice)
+            setSpeed(initialSpeed)
             const payload = await requestJson(base, `/books/${book.id}/audio/plan`, {
               method: 'POST',
-              body: JSON.stringify({ text, voice: initialVoice, speed: 1, provider: initialProvider }),
+              body: JSON.stringify({ text, voice: renderVoice(selected, initialVoice), speed: initialSpeed, provider: selected.id }),
             })
             if (cancelled) return
             setPlan(payload.plan)
@@ -9277,7 +9308,7 @@ sup,sub{line-height:0}
         try {
           const payload = await requestJson(base, `/books/${book.id}/audio/plan`, {
             method: 'POST',
-            body: JSON.stringify({ provider: nextProvider, voice: nextVoice, speed: nextSpeed }),
+            body: JSON.stringify({ provider: nextProvider, voice: renderVoice(providers.find(item => item.id === nextProvider), nextVoice), speed: nextSpeed }),
           })
           if (aliveRef.current) {
             setPlan(payload.plan)
@@ -9330,19 +9361,12 @@ sup,sub{line-height:0}
         }
       }
 
-      const providerOptions = providers.length > 0
-        ? providers
-        : [{ id: 'deepseek', label: 'DeepSeek 语音', voices: [], configured: true }]
-      const currentProvider = providerOptions.find((item) => item.id === provider) || providerOptions[0]
-      const voiceOptions = provider === 'deepseek'
-        ? (Array.isArray(currentProvider.voices) && currentProvider.voices.length > 0
-            ? currentProvider.voices
-            : [{ id: 'stella', label: '海星 · 女声' }, { id: 'tide', label: '暗潮 · 男声' }])
-        : [{ id: '', label: t('audiobookDefaultVoice') }].concat(
-            (Array.isArray(currentProvider.voices) ? currentProvider.voices : []).map((item) => ({ id: item.id, label: item.label || item.id })),
-          )
-      const changeProvider = (nextProvider) => {
-        void replan(nextProvider, nextProvider === 'deepseek' ? 'stella' : '', speed)
+      const currentProvider = providers.find(item => item.id === provider)
+      const voiceOptions = currentProvider?.voices || []
+      const needsSetup = currentProvider?.configured === false
+      const changeProvider = (id) => {
+        const item = providers.find(item => item.id === id)
+        if (item) void replan(id, savedVoice(item), speed)
       }
       const estimate = plan
       const percent = job && job.total > 0 ? Math.min(100, Math.round((job.done / job.total) * 100)) : 0
@@ -9374,7 +9398,7 @@ sup,sub{line-height:0}
         h(
           'div',
           {
-            className: 'bs-apple-dialog bs-audiobook-dialog',
+            className: 'bs-apple-dialog bs-settings-dialog bs-audiobook-dialog',
             role: 'dialog',
             'aria-modal': 'true',
             'aria-label': t('audiobookTitle'),
@@ -9393,7 +9417,7 @@ sup,sub{line-height:0}
           ),
           h(
             'div',
-            { className: 'bs-audiobook-body' },
+            { className: 'bs-settings-body bs-pref-speech bs-audiobook-body' },
             phase === 'extracting'
               ? h('p', { className: 'bs-audiobook-hint' }, h(Spinner, { small: true }), ' ', t('audiobookParsing'))
               : null,
@@ -9409,60 +9433,49 @@ sup,sub{line-height:0}
                   null,
                   h(
                     'div',
-                    { className: 'bs-audiobook-fields' },
-                    h(
-                      'label',
-                      { className: 'bs-rename-field' },
-                      h('span', { className: 'bs-rename-label' }, t('audiobookProviderLabel')),
+                    { className: 'bs-pref-group bs-audiobook-fields' },
+                    h('label', { className: 'bs-tts-field' },
+                      h('span', null, t('ttsProvider')),
                       h('select', {
-                        className: 'bs-tts-select',
-                        'aria-label': t('audiobookProviderLabel'),
-                        value: provider,
-                        disabled: busy,
-                        onChange: (event) => changeProvider(event.target.value),
-                      }, providerOptions.map(item => h('option', { key: item.id, value: item.id }, speechProviderLabel(t, item)))),
-                    ),
-                    h(
-                      'label',
-                      { className: 'bs-rename-field' },
-                      h('span', { className: 'bs-rename-label' }, t('audiobookVoiceLabel')),
+                        className: 'bs-tts-select', 'aria-label': t('ttsProvider'),
+                        value: provider, disabled: busy,
+                        onChange: event => changeProvider(event.target.value),
+                      }, speechProviderOptions(providers, t))),
+                    currentProvider?.supports?.autoVoice
+                      ? h(VoiceSelect, {
+                          key: provider, t, provider, voices: voiceOptions, value: voice, disabled: busy,
+                          onChange: value => { void replan(provider, value, speed) },
+                        })
+                      : h('label', { className: 'bs-tts-field' },
+                          h('span', null, t('ttsVoice')),
+                          h('select', {
+                            className: 'bs-tts-select', 'aria-label': t('ttsVoice'),
+                            value: voice, disabled: busy || !voiceOptions.length,
+                            onChange: event => { void replan(provider, event.target.value, speed) },
+                          }, voiceOptions.length
+                            ? voiceOptions.map(item => h('option', { key: item.id, value: item.id },
+                                provider === 'moss' ? t('moss' + item.id) : item.label || item.name || item.id))
+                            : h('option', { value: '' }, t('audiobookDefaultVoice')))),
+                    h('label', { className: 'bs-tts-field' },
+                      h('span', null, t('ttsSpeed')),
                       h('select', {
-                        className: 'bs-tts-select',
-                        'aria-label': t('audiobookVoiceLabel'),
-                        value: voice,
-                        disabled: busy,
-                        onChange: (event) => { void replan(provider, event.target.value, speed) },
-                      }, voiceOptions.map((item) => h('option', { key: item.id, value: item.id }, provider === 'moss' && item.id ? t('moss' + item.id) : item.label || item.id))),
-                    ),
-                    h(
-                      'label',
-                      { className: 'bs-rename-field' },
-                      h('span', { className: 'bs-rename-label' }, t('audiobookSpeedLabel')),
-                      h('select', {
-                        className: 'bs-tts-select',
-                        'aria-label': t('audiobookSpeedLabel'),
-                        value: String(speed),
-                        disabled: busy,
-                        onChange: (event) => { void replan(provider, voice, Number(event.target.value)) },
-                      }, [0.75, 1, 1.25, 1.5, 2].map((value) => h('option', { key: value, value: String(value) }, `${value}×`))),
-                    ),
+                        className: 'bs-tts-select', 'aria-label': t('ttsSpeed'),
+                        value: String(speed), disabled: busy,
+                        onChange: event => { void replan(provider, voice, Number(event.target.value)) },
+                      }, speechSpeedOptions(speed))),
                   ),
-                  h(
-                    'p',
-                    { className: 'bs-audiobook-hint' },
-                    h('button', { type: 'button', className: 'bs-audiobook-link', onClick: onOpenSettings }, t('audiobookSettingsLink')),
-                  ),
+                  needsSetup && h('p', { className: 'bs-audiobook-hint' }, t('audiobookNoKey')),
                   estimateReady && !updatingEstimate ? h(
                     'div',
-                    { className: 'bs-audiobook-grid' },
+                    { className: 'bs-pref-group bs-audiobook-grid' },
                     h('div', { className: 'bs-audiobook-item' }, h('span', { className: 'bs-audiobook-label' }, t('audiobookCharacters')), h('span', { className: 'bs-audiobook-value' }, estimate.characters.toLocaleString())),
                     h('div', { className: 'bs-audiobook-item' }, h('span', { className: 'bs-audiobook-label' }, t('audiobookSentences')), h('span', { className: 'bs-audiobook-value' }, estimate.sentences.toLocaleString())),
                     h('div', { className: 'bs-audiobook-item' }, h('span', { className: 'bs-audiobook-label' }, t('audiobookDuration')), h('span', { className: 'bs-audiobook-value' }, `≈ ${formatDuration(estimate.durationSeconds)}`)),
                     h('div', { className: 'bs-audiobook-item' }, h('span', { className: 'bs-audiobook-label' }, t('audiobookSize')), h('span', { className: 'bs-audiobook-value' }, formatBytes(estimate.bytes))),
                     ...costItems,
                   ) : null,
-                  h('p', { className: 'bs-audiobook-hint' }, t('audiobookHint')),
-                  estimate.priced ? null : h('p', { className: 'bs-audiobook-hint' }, t(provider === 'moss' ? 'mossPrivate' : 'audiobookUnpricedHint')),
+                  !needsSetup && !estimate.priced && ['edge', 'openai'].includes(provider)
+                    ? h('p', { className: 'bs-audiobook-hint' }, t('audiobookUnpricedHint')) : null,
                 )
               : null,
             job !== null && (phase === 'running' || phase === 'done')
@@ -9493,6 +9506,8 @@ sup,sub{line-height:0}
           h(
             'div',
             { className: 'bs-apple-foot' },
+            h('button', { type: 'button', className: 'bs-audiobook-link', onClick: onOpenSettings },
+              t('audiobookSettingsLink'), h(ChevronRightIcon, { size: 14 })),
             h('button', { type: 'button', className: 'bs-button', onClick: onClose }, phase === 'done' ? t('dismiss') : t('cancel')),
             phase === 'running'
               ? h('button', { type: 'button', className: 'bs-button', disabled: job?.status === 'cancelling', onClick: () => { void cancel() } }, t('audiobookCancel'))
@@ -9502,7 +9517,7 @@ sup,sub{line-height:0}
                     type: 'button',
                     className: 'bs-button bs-button-primary',
                     onClick: needsEstimate ? () => { void replan(provider, voice, speed) } : () => { void start() },
-                    disabled: estimate === null || busy,
+                    disabled: estimate === null || busy || needsSetup,
                   },
                   needsEstimate ? t('audiobookReestimate') : phase === 'done' ? t('audiobookRegenerate') : t('audiobookStart'),
                 ),

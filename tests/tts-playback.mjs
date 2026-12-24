@@ -409,6 +409,7 @@ try {
     const voiceButton=document.querySelector('.bs-tts-voice');
     voiceButton.click();
     await until(()=>document.querySelector('.bs-tts-settings'));
+    check(!document.querySelector('.bs-tts-settings .bs-moss-shortcut'),'reader only lists MOSS in the provider menu');
     const providerSelect=document.querySelector('.bs-tts-settings select[aria-label="ttsProvider"]');
     const setter=Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value').set;
     setter.call(providerSelect,'edge');providerSelect.dispatchEvent(new Event('change',{bubbles:true}));

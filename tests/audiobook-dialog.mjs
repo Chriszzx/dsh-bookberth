@@ -86,8 +86,8 @@ window.dialog=()=>document.querySelector('.bs-audiobook-dialog');
 window.item=(label)=>[...document.querySelectorAll('.bs-audiobook-item')].find(node=>node.textContent.startsWith(label));
 window.value=(label)=>{const node=item(label);return node?node.textContent.slice(label.length):null};
 window.button=(label)=>[...document.querySelectorAll('.bs-audiobook-dialog button')].find(node=>node.textContent===label);
-window.openDialog=async()=>{
-  const card=document.querySelector('.bs-card');
+window.openDialog=async(title='Dialog')=>{
+  const card=[...document.querySelectorAll('.bs-card')].find(node=>node.textContent.includes(title));
   check(!!card,'book card');
   card.querySelector('.bs-more').click();
   await until(()=>document.querySelector('.bs-cover-menu'));
@@ -102,7 +102,7 @@ mount();
 const initialJobState = Promise.withResolvers()
 let delayEstimate = false
 try {
-  const { fixtures, chromePath } = await prepareBrowserEnvironment(temporary)
+  const { fixtures, chromePath } = await prepareBrowserEnvironment(temporary, { books: true })
   server = createServer(async (req, res) => {
     try {
       const path = new URL(req.url, 'http://test').pathname
@@ -121,8 +121,17 @@ try {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const origin = `http://127.0.0.1:${server.address().port}`
   const api = `${origin}/bookshelf/api`
+  const saved = await fetch(`${api}/tts/settings`, {
+    method: 'PUT', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ settings: { provider: 'deepseek', speed: 1.25, deepseek: { voice: 'tide' } } }),
+  })
+  assert.ok(saved.ok)
   const imported = await fetch(`${api}/books?name=dialog.epub&title=Dialog&format=epub`, { method: 'POST', body: tinyEpub('Dialog') })
   assert.equal(imported.status, 201)
+  const pdf = await fetch(`${api}/books?name=mixed.pdf&title=Mixed&format=pdf`, {
+    method: 'POST', body: await readFile(join(fixtures, 'mixed.pdf')),
+  })
+  assert.equal(pdf.status, 201)
 
   chrome = spawn(chromePath, [
     ...browserLaunchArgs(), '--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking',
@@ -172,9 +181,21 @@ try {
     await new Promise(resolve => setTimeout(resolve, 100))
   }
 
+  // A PDF must be estimable directly from the shelf, before the reader has loaded PDF.js.
+  await evaluate(`(async()=>{
+    await openDialog('Mixed');
+    await until(()=>value('audiobookCharacters')!==null);
+    check(Number(value('audiobookSentences'))>0,'PDF estimate');
+    dialog().querySelector('[aria-label="dismiss"]').click();
+    await until(()=>!dialog());
+  })()`)
   const estimate = await evaluate(`(async()=>{
     await openDialog();
     await until(()=>value('audiobookSentences')!==null);
+    const fields=dialog().querySelectorAll('.bs-pref-group .bs-tts-field select');
+    check([...fields].map(field=>field.value).join(',')==='deepseek,tide,1.25','saved speech preferences');
+    check(fields[0].querySelectorAll('optgroup').length>=2,'speech provider groups');
+    check(!dialog().querySelector('.bs-moss-shortcut'),'no promotional shortcut');
     return {
       sentences:value('audiobookSentences'),
       characters:value('audiobookCharacters'),
@@ -206,7 +227,7 @@ try {
   assert.match(done.href, /\/audio\/file$/)
   assert.match(done.hint, /audiobookDone/)
   assert.equal(providerCalls.length, 3)
-  assert.ok(providerCalls.every(call => call.url.includes('/tools/tts') && call.body.voice_id === 'stella'))
+  assert.ok(providerCalls.every(call => call.url.includes('/tools/tts') && call.body.voice_id === 'tide'))
 
   const download = await fetch(new URL(done.href, origin))
   assert.equal(download.status, 200)
@@ -216,7 +237,7 @@ try {
 
   delayEstimate = true
   const switched = await evaluate(`(async()=>{
-    const select=document.querySelector('.bs-audiobook-dialog select[aria-label="audiobookProviderLabel"]');
+    const select=document.querySelector('.bs-audiobook-dialog select[aria-label="ttsProvider"]');
     check(!!select,'provider select');
     const setter=Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value').set;
     setter.call(select,'edge');select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -241,7 +262,7 @@ try {
 
   const jumped = await evaluate(`(async()=>{
     [...document.querySelectorAll('.bs-audiobook-dialog button')].find(node=>node.textContent==='audiobookSettingsLink').click();
-    await until(()=>document.querySelector('.bs-settings-dialog'));
+    await until(()=>document.querySelector('.bs-settings-dialog .bs-settings-tab'));
     const active=document.querySelector('.bs-settings-tab[aria-selected="true"]');
     return {dialogGone:!dialog(), tab:active?active.textContent:null};
   })()`)

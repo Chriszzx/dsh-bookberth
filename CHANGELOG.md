@@ -7,8 +7,8 @@
 - macOS 和 Windows 支持一键下载并启用 MOSS 离线朗读，提供六种中文音色。支持 ModelScope 和 Hugging Face、暂停续传和换源。朗读设置按本机、在线和高级选项分组。\
   Install MOSS offline speech on macOS and Windows with six Chinese voices. Pause, resume or switch between ModelScope and Hugging Face. Read-aloud settings group on-device, online and advanced options.
 
-- 在任何朗读方式下都能直接打开 MOSS 下载面板。未配置服务地址时，自定义 API 不再自动填入示例模型和音色。\
-  Open MOSS from any speech provider. An unconfigured custom API no longer shows a sample model and voice.
+- 修复首次从书架估算 PDF 整书语音失败的问题。整书语音与朗读设置共用控件，沿用支持的朗读方式、音色和语速。阅读器仅在选中离线模型时显示相关设置。未配置服务地址时，自定义 API 不再自动填入示例模型和音色。\
+  Fixed PDF audio estimates when opening directly from the shelf. Audiobooks reuse supported read-aloud settings for provider, voice and speed. The reader shows offline model controls only when selected. An unconfigured custom API no longer shows a sample model and voice.
 - 阅读器的字号、行距和页边距滑杆两端加入「−」「+」按钮，可逐步微调。\
   Use the minus and plus buttons beside each reader slider to adjust font size, line spacing and margins one step at a time.
 - 修复本地语音切换预设时沿用旧模型、连接状态误报和语言设置失效的问题。Kokoro 默认使用普通话，Qwen3 分开配置预设音色与声音克隆。修复 macOS 部分音色缺失。\
