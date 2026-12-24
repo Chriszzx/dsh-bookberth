@@ -55,6 +55,7 @@ export function apply(ctx, options = {}) {
     logger: ctx.logger,
     ...(options.tts || {}),
   })
+  ctx.effect(() => () => tts.moss.dispose(), 'bookshelf: offline speech worker')
   const audiobooks = createAudiobookService({ rootDir, tts, logger: ctx.logger })
 
   const library = createLibraryHandlers({ http, store, audiobooks, logger: ctx.logger })
@@ -67,7 +68,7 @@ export function apply(ctx, options = {}) {
     ...createLinkRoutes({ http, store, directoryPickerController: ctx.directoryPickerController, logger: ctx.logger }),
     ...appleBooks.routes,
     ...createBookkeepingRoutes({ http, store }),
-    ...createTtsRoutes({ http, tts, secrets: ttsSecrets }),
+    ...createTtsRoutes({ http, tts, secrets: ttsSecrets, directoryPickerController: ctx.directoryPickerController }),
     ...createAudiobookRoutes({ http, audiobooks, findBook: library.findBook }),
     ...createDiscussionRoutes(),
     ...library.routes,

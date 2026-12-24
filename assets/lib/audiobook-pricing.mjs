@@ -8,8 +8,8 @@ import { DEEPSEEK_VOICES } from '../../tts/settings.js'
 export const AUDIOBOOK_PROVIDER = 'deepseek'
 // System voices and Edge/OpenAI are also useful for a whole book, but only
 // DeepSeek publishes a per-character price, so only it shows a cost estimate.
-export const AUDIOBOOK_PROVIDERS = Object.freeze(['deepseek', 'edge', 'openai', 'windows', 'macos'])
-const PROVIDER_FORMAT = Object.freeze({ deepseek: 'wav', macos: 'wav', windows: 'wav', edge: 'mp3', openai: 'mp3' })
+export const AUDIOBOOK_PROVIDERS = Object.freeze(['deepseek', 'edge', 'openai', 'windows', 'macos', 'moss'])
+const PROVIDER_FORMAT = Object.freeze({ deepseek: 'wav', macos: 'wav', windows: 'wav', moss: 'wav', edge: 'mp3', openai: 'mp3' })
 // WAV is 24 kHz/16-bit/mono; Edge returns 48 kbps MP3 and the OpenAI-compatible
 // services commonly return a similar low-bitrate MP3. Used only for estimates.
 const BYTES_PER_SECOND = Object.freeze({ wav: 48_000, 'mp3-edge': 6_000, 'mp3-openai': 16_000 })
@@ -86,7 +86,7 @@ export function estimateAudiobook({ text, speed = 1, provider = AUDIOBOOK_PROVID
   }
   seconds = Math.max(0.5, seconds / rate)
   const format = PROVIDER_FORMAT[chosen]
-  const bytesPerSecond = format === 'mp3' ? BYTES_PER_SECOND[`mp3-${chosen}`] : BYTES_PER_SECOND.wav
+  const bytesPerSecond = chosen === 'moss' ? 96_000 : format === 'mp3' ? BYTES_PER_SECOND[`mp3-${chosen}`] : BYTES_PER_SECOND.wav
   const bytes = Math.round((format === 'wav' ? 44 : 0) + seconds * bytesPerSecond)
   // Only DeepSeek has a published price; other services must not show a fake one.
   const priced = chosen === 'deepseek'

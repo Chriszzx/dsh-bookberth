@@ -1,10 +1,22 @@
+import { PRESETS } from '../assets/lib/tts-local-form.mjs'
+
 // Read-aloud settings: provider identifiers, voice catalogs, the built-in local
 // engine presets and the sanitiser that keeps a hand-edited tts.json from
 // making the reader unusable. Provider transports live in providers.js, the
 // audio cache in cache.js and the composition root in service.js; tts.js
 // re-exports the public surface.
 
-export const TTS_PROVIDERS = Object.freeze(['macos', 'windows', 'edge', 'deepseek', 'openai', 'local'])
+export const TTS_PROVIDERS = Object.freeze(['macos', 'windows', 'edge', 'deepseek', 'openai', 'local', 'moss'])
+
+export const MOSS_VOICES = [
+  ['Lingyu', '女声 · 深夜电台'], ['Weiguo', '男声 · 说书'],
+  ['Xiaoyu', '女声 · 小雨'], ['Junhao', '男声 · 俊豪'],
+  ['Yuewen', '女声 · 悦文'], ['Zhiming', '男声 · 京味闲聊'],
+].map(([id, label]) => ({ id, name: id, label: id + ' · ' + label, lang: 'zh-CN' }))
+
+export function mossVoice(id) {
+  return MOSS_VOICES.some(item => item.id === id) ? id : 'Lingyu'
+}
 
 export const TTS_LIMITS = Object.freeze({
   maxTextChars: 1000,
@@ -12,8 +24,7 @@ export const TTS_LIMITS = Object.freeze({
   maxVoiceLength: 64,
   maxUrlLength: 500,
   maxModelLength: 120,
-  // Reference audio is a path on the machine that runs the engine, not a URL,
-  // so it gets its own bound instead of going through cleanUrl.
+  // Server-side reference audio accepts a file path or URL.
   maxPathLength: 500,
   maxLanguageLength: 32,
   // Timeout bounds: the floor only rejects a hand-edited 0/negative value; the
@@ -33,56 +44,20 @@ const DEFAULT_FIRST_REQUEST_TIMEOUT_MS = 120_000
  * `pcm`/`sampleRate` describe what the engine streams when it ignores
  * `response_format`; the Host wraps that raw PCM into a WAV container.
  */
-export const LOCAL_TTS_PRESETS = Object.freeze([
-  Object.freeze({
-    id: 'kokoro-fastapi',
-    label: 'Kokoro-FastAPI',
-    baseUrl: 'http://127.0.0.1:8880/v1',
-    model: 'kokoro',
-    voice: 'af_heart',
-    format: 'wav',
-    voicesEndpoint: true,
-    pcm: true,
-    sampleRate: 24000,
-    supports: Object.freeze({ clone: false, streaming: false }),
-  }),
-  Object.freeze({
-    id: 'vllm-omni-qwen3',
-    label: 'vLLM-Omni (Qwen3-TTS)',
-    baseUrl: 'http://127.0.0.1:8091/v1',
-    model: 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
-    voice: 'vivian',
-    format: 'wav',
-    voicesEndpoint: true,
-    pcm: false,
-    sampleRate: 24000,
-    supports: Object.freeze({ clone: true, streaming: true }),
-  }),
-  Object.freeze({
-    id: 'xinference-cosyvoice2',
-    label: 'Xinference (CosyVoice2)',
-    baseUrl: 'http://127.0.0.1:9997/v1',
-    model: 'cosyvoice2-0.5b',
-    voice: '中文女',
-    format: 'wav',
-    voicesEndpoint: true,
-    pcm: false,
-    sampleRate: 24000,
-    supports: Object.freeze({ clone: true, streaming: false }),
-  }),
-  Object.freeze({
-    id: 'custom',
-    label: 'Custom OpenAI-compatible endpoint',
-    baseUrl: '',
-    model: '',
-    voice: '',
-    format: 'wav',
-    voicesEndpoint: false,
-    pcm: false,
-    sampleRate: 24000,
-    supports: Object.freeze({ clone: true, streaming: false }),
-  }),
-])
+const engineLabels = {
+  'kokoro-fastapi': 'Kokoro-FastAPI',
+  'vllm-omni-qwen3': 'vLLM-Omni (Qwen3-TTS CustomVoice)',
+  'vllm-omni-qwen3-base': 'vLLM-Omni (Qwen3-TTS Base)',
+  'xinference-cosyvoice2': 'Xinference (CosyVoice2)',
+  custom: 'Custom OpenAI-compatible endpoint',
+}
+
+export const LOCAL_TTS_PRESETS = Object.freeze(PRESETS.map((preset) => Object.freeze({
+  ...preset,
+  label: engineLabels[preset.id],
+  pcm: preset.id === 'kokoro-fastapi',
+  sampleRate: 24000,
+})))
 
 /**
  * An unknown preset id (hand-edited tts.json) falls back to "custom" so the
@@ -148,6 +123,12 @@ export function sanitizeTtsSettings(value) {
   const deepseek = source.deepseek && typeof source.deepseek === 'object' && !Array.isArray(source.deepseek) ? source.deepseek : {}
   const edge = source.edge && typeof source.edge === 'object' && !Array.isArray(source.edge) ? source.edge : {}
   const local = source.local && typeof source.local === 'object' && !Array.isArray(source.local) ? source.local : {}
+  // Older versions offered a single Qwen preset for both checkpoints.
+  const preset = local.preset === 'vllm-omni-qwen3' && /Qwen3-TTS-.*-Base$/i.test(String(local.model).trim())
+    ? 'vllm-omni-qwen3-base' : findLocalPreset(local.preset).id
+  // Old versions filled an unused API form even when no endpoint existed.
+  // Match only that exact legacy pair. Keep real endpoints and custom drafts.
+  const unusedExample = !openai.baseUrl && openai.model === 'FunAudioLLM/CosyVoice2-0.5B' && openai.voice === 'anna'
   const provider = TTS_PROVIDERS.includes(source.provider) ? source.provider : DEFAULT_SETTINGS.provider
   return {
     provider,
@@ -155,13 +136,14 @@ export function sanitizeTtsSettings(value) {
     speed: Math.round(clampNumber(source.speed, 0.5, 2, DEFAULT_SETTINGS.speed) * 100) / 100,
     autoPageTurn: source.autoPageTurn !== false,
     autoVoice: source.autoVoice !== false,
+    moss: { voice: mossVoice(source.moss?.voice) },
     deepseek: {
       voice: DEEPSEEK_VOICES.some((voice) => voice.id === deepseek.voice) ? deepseek.voice : 'stella',
     },
     openai: {
       baseUrl: cleanUrl(openai.baseUrl),
-      model: cleanText(openai.model, TTS_LIMITS.maxModelLength) || 'FunAudioLLM/CosyVoice2-0.5B',
-      voice: cleanText(openai.voice, TTS_LIMITS.maxVoiceLength) || 'anna',
+      model: unusedExample ? '' : cleanText(openai.model, TTS_LIMITS.maxModelLength),
+      voice: unusedExample ? '' : cleanText(openai.voice, TTS_LIMITS.maxVoiceLength),
       format: OPENAI_FORMATS.has(openai.format) ? openai.format : 'mp3',
     },
     edge: {
@@ -172,10 +154,10 @@ export function sanitizeTtsSettings(value) {
     // they are read here for migration and deliberately never written back
     // (updateSettings persists this sanitised object).
     local: {
-      preset: findLocalPreset(local.preset).id,
+      preset,
       baseUrl: cleanUrl(local.baseUrl) || cleanUrl(local.endpoint),
       model: cleanText(local.model, TTS_LIMITS.maxModelLength),
-      voice: cleanText(local.voice, TTS_LIMITS.maxVoiceLength),
+      voice: preset === 'vllm-omni-qwen3-base' ? '' : cleanText(local.voice, TTS_LIMITS.maxVoiceLength),
       format: LOCAL_FORMATS.has(local.format) ? local.format : 'wav',
       refAudio: cleanText(local.refAudio, TTS_LIMITS.maxPathLength),
       refText: cleanText(local.refText, TTS_LIMITS.maxTextChars),

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { DEEPSEEK_VOICES, TTS_LIMITS, clampNumber, cleanText, findLocalPreset } from './settings.js'
 
@@ -131,23 +132,17 @@ function createOpenaiProvider({ fetchImpl, getSettings, resolveSecret }) {
     label: 'OpenAI 兼容语音',
     async configured() {
       const settings = getSettings()
-      return settings.openai.baseUrl !== '' && (await resolveSecret('openai')) !== ''
+      return Boolean(settings.openai.baseUrl && settings.openai.model && settings.openai.voice && await resolveSecret('openai'))
     },
     voices() {
-      // The OpenAI speech contract has no voice-list endpoint; these are the
-      // well-known names, and the settings field accepts anything else.
-      // `lang` is only a hint: these voices are multilingual, and auto voice
-      // selection leaves them alone.
-      return [
-        { id: 'alloy', label: 'alloy', lang: 'en-US' }, { id: 'echo', label: 'echo', lang: 'en-US' },
-        { id: 'fable', label: 'fable', lang: 'en-US' }, { id: 'onyx', label: 'onyx', lang: 'en-US' },
-        { id: 'nova', label: 'nova', lang: 'en-US' }, { id: 'shimmer', label: 'shimmer', lang: 'en-US' },
-        { id: 'anna', label: 'anna（硅基流动）', lang: 'zh-CN' }, { id: 'bella', label: 'bella（硅基流动）', lang: 'zh-CN' },
-      ]
+      // A custom service has no standard endpoint for enumerating its voices.
+      const id = getSettings().openai.voice
+      return id ? [{ id, label: id }] : []
     },
     async synthesize({ text, voice, speed, config = getSettings() }) {
       const settings = config.openai
       if (settings.baseUrl === '') throw new TtsError(400, 'OpenAI 兼容服务的 Base URL 未配置')
+      if (!settings.model || !(voice || settings.voice)) throw new TtsError(400, '请填写自定义 API 的模型和音色')
       const key = await resolveSecret('openai')
       if (key === '') throw new TtsError(403, 'OpenAI 兼容服务的 API Key 未配置')
       try {
@@ -193,7 +188,7 @@ function parseSayVoices(output) {
     const hash = line.indexOf('#')
     const head = (hash === -1 ? line : line.slice(0, hash)).trim()
     const sample = hash === -1 ? '' : line.slice(hash + 1).trim()
-    const match = /^(.*\S)\s{2,}([A-Za-z]{2,3}[_-][A-Za-z0-9_-]+)\s*$/.exec(head)
+    const match = /^(.*\S)\s+([A-Za-z]{2,3}[_-][A-Za-z0-9_-]+)\s*$/.exec(head)
     if (match === null) continue
     const display = match[1].trim()
     if (display === '' || seen.has(display)) continue
@@ -560,15 +555,14 @@ function createWindowsProvider({ platform, run, rootDir }) {
 const LOCAL_VOICES_TIMEOUT_MS = 3000
 const LOCAL_DEFAULT_SAMPLE_RATE = 24000
 
+function localList(payload, voices) {
+  if (Array.isArray(payload)) return payload
+  const keys = voices ? ['voices', 'speakers', 'data'] : ['data', 'models']
+  return keys.map((key) => payload?.[key]).find(Array.isArray)
+}
+
 function localVoiceEntries(payload) {
-  // Engines disagree on the envelope: a bare array, `{ voices }` (Kokoro),
-  // OpenAI-style `{ data }` or an `{ models }` list are all seen in the wild.
-  const list = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload?.voices) ? payload.voices
-      : Array.isArray(payload?.data) ? payload.data
-        : Array.isArray(payload?.models) ? payload.models
-          : []
+  const list = localList(payload, true) || []
   const voices = []
   const seen = new Set()
   for (const item of list) {
@@ -648,7 +642,7 @@ function pcmSampleRate(value, preset) {
   return LOCAL_DEFAULT_SAMPLE_RATE
 }
 
-function pcmToWav(pcm, sampleRate) {
+export function pcmToWav(pcm, sampleRate) {
   // 16-bit mono little-endian PCM is what these engines stream.
   const header = Buffer.alloc(44)
   header.write('RIFF', 0, 'ascii')
@@ -678,10 +672,40 @@ function localHttpError(status, detail, local) {
   if (status === 400) {
     // A clone failure is almost always the reference audio, which lives on the
     // engine's machine: echo the configured path so the user can check it.
-    const hint = local.refAudio !== '' ? `；参考音频来自引擎所在机器上的路径：${local.refAudio}` : ''
+    const hint = findLocalPreset(local.preset).supports.clone && local.refAudio !== '' ? `；参考音频来自引擎所在机器上的路径：${local.refAudio}` : ''
     return new TtsError(422, `本地语音服务拒绝了这段文字或音色（HTTP 400）：${detail}${hint}`)
   }
   return new TtsError(502, `本地语音服务返回错误（HTTP ${status}）：${detail}`)
+}
+
+const qwenLanguages = {
+  zh: 'Chinese', en: 'English', ja: 'Japanese', ko: 'Korean', de: 'German',
+  fr: 'French', ru: 'Russian', pt: 'Portuguese', es: 'Spanish', it: 'Italian',
+}
+const kokoroLanguages = { zh: 'z', en: 'a', ja: 'j', es: 'e', fr: 'f', hi: 'h', it: 'i', pt: 'p' }
+
+function applyLocalLanguage(body, local) {
+  if (!local.language) return
+  const tag = local.language.toLowerCase().replaceAll('_', '-')
+  const code = tag.split('-')[0]
+  if (local.preset === 'kokoro-fastapi') {
+    const lang = tag === 'en-gb' ? 'b'
+      : Object.hasOwn(kokoroLanguages, code) ? kokoroLanguages[code] : tag
+    if (Object.values(kokoroLanguages).includes(lang) || lang === 'b') body.lang_code = lang
+  } else if (local.preset.startsWith('vllm-omni-qwen3')) {
+    const lang = Object.hasOwn(qwenLanguages, code) ? qwenLanguages[code]
+      : Object.values(qwenLanguages).find((name) => name.toLowerCase() === tag)
+    if (lang) body.language = lang
+  } else if (local.preset === 'custom') body.language = local.language
+}
+
+// Paths refer to the server machine, which may run a different OS. Never
+// read a local file on behalf of a URL supplied by a client.
+function qwenReference(value) {
+  if (/^(https?|file):\/\//i.test(value)) return value
+  if (/^[A-Za-z]:[\\/]/.test(value)) return pathToFileURL(value, { windows: true }).href
+  if (value.startsWith('/')) return pathToFileURL(value, { windows: false }).href
+  throw new TtsError(400, '请填写语音服务器上的参考音频绝对路径或网址')
 }
 
 /**
@@ -745,7 +769,7 @@ function createLocalProvider({ fetchImpl = globalThis.fetch, getSettings } = {})
     label: '本地语音（OpenAI 兼容）',
     async configured() {
       const local = localSettings()
-      return local.baseUrl !== '' && local.model !== '' && local.voice !== ''
+      return local.baseUrl !== '' && local.model !== '' && (local.preset === 'vllm-omni-qwen3-base' ? local.refAudio !== '' : local.voice !== '')
     },
     // Capabilities calls this one synchronously: it must never wait for an
     // engine that may be stopped.
@@ -754,10 +778,7 @@ function createLocalProvider({ fetchImpl = globalThis.fetch, getSettings } = {})
       return voicesInfo().then((info) => info.voices)
     },
     voicesInfo,
-    /**
-     * Cheap "is the engine process listening?" probe. Any HTTP answer proves the
-     * process is up, so only a transport failure counts as not started.
-     */
+    // A listening port alone can be a proxy, an unrelated app or a login page.
     async reachable({ timeoutMs = 1000 } = {}) {
       const local = localSettings()
       if (local.baseUrl === '') return false
@@ -767,12 +788,14 @@ function createLocalProvider({ fetchImpl = globalThis.fetch, getSettings } = {})
       const url = `${local.baseUrl}${preset.voicesEndpoint === true ? '/audio/voices' : '/models'}`
       try {
         const response = await fetchImpl(url, { method: 'GET', signal: controller.signal, headers: { accept: 'application/json' } })
-        try {
+        if (!response.ok) {
           await response.body?.cancel?.()
-        } catch {
-          // The status is all the probe needs.
+          return false
         }
-        return true
+        const list = localList(await response.json(), preset.voicesEndpoint)
+        if (!list) return false
+        if (preset.voicesEndpoint) return list.length === 0 || localVoiceEntries(list).length > 0
+        return list.some((item) => (typeof item === 'string' ? item : item?.id) === local.model)
       } catch {
         return false
       } finally {
@@ -799,8 +822,14 @@ function createLocalProvider({ fetchImpl = globalThis.fetch, getSettings } = {})
         response_format: local.format,
         speed: Math.round(clampNumber(speed, 0.5, 2, 1) * 100) / 100,
       }
-      if (local.refAudio !== '') body.ref_audio = local.refAudio
-      if (local.refText !== '') body.ref_text = local.refText
+      applyLocalLanguage(body, local)
+      if (local.preset === 'vllm-omni-qwen3-base') {
+        delete body.voice
+        body.task_type = 'Base'
+        body.ref_audio = qwenReference(local.refAudio)
+        if (!local.refText) body.x_vector_only_mode = true
+      } else if (preset.supports.clone && local.refAudio) body.ref_audio = local.refAudio
+      if (preset.supports.clone && local.refText) body.ref_text = local.refText
       const timeoutMs = cold ? local.firstRequestTimeoutMs : local.timeoutMs
       try {
         const { audio, contentType, sampleRate } = await requestSpeechBytes({

@@ -226,6 +226,9 @@ try {
   // read-only example command for the stored preset.
   assert.equal(await evaluate(`(async()=>{
     await until(()=>document.querySelector('.bs-cfg .bs-tts-field'));
+    await until(()=>document.querySelector('.bs-cfg .bs-moss[data-phase="idle"]'));
+    check(!!document.querySelector('.bs-cfg .bs-moss-primary'),'one-click MOSS entry');
+    check(!!document.querySelector('.bs-cfg .bs-moss-advanced summary'),'manual server controls grouped');
     check(!!field('ttsLocalPreset'),'preset select');
     check(!!field('ttsLocalBaseUrl'),'endpoint field');
     check(!!field('ttsLocalModel'),'model field');
@@ -269,16 +272,15 @@ try {
     setInput('input[aria-label="ttsLocalModel"]','');
     setInput('input[aria-label="ttsLocalVoice"]','');
     choose('ttsLocalPreset','vllm-omni-qwen3');
-    // A preset only fills empty fields, so the filled model proves the two
-    // cleared inputs reached the form model before the preset was applied.
-    await until(()=>document.querySelector('input[aria-label="ttsLocalRefAudio"]')
-      &&field('ttsLocalModel').value==='Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
-      {message:'the preset fills the cleared model and shows the reference pair'});
+    await until(()=>field('ttsLocalModel').value==='Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice');
+    check(!document.querySelector('input[aria-label="ttsLocalRefAudio"]'),'CustomVoice hides cloning fields');
     check(field('ttsLocalBaseUrl').value==='${deadUrl}','a preset must not overwrite a typed address: '+field('ttsLocalBaseUrl').value);
     check(field('ttsLocalModel').value==='Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice','model filled from the preset: '+field('ttsLocalModel').value);
     check(field('ttsLocalVoice').value==='vivian','voice filled from the preset: '+field('ttsLocalVoice').value);
+    choose('ttsLocalPreset','vllm-omni-qwen3-base');
+    await until(()=>document.querySelector('input[aria-label="ttsLocalRefAudio"]') && !document.querySelector('input[aria-label="ttsLocalVoice"]'));
     check(!!field('ttsLocalRefText'),'reference text for a cloning preset');
-    check(document.querySelector('.bs-cfg').textContent.includes('localRefAudioHint'),'the reference path is labelled as the engine machine path');
+    check(document.querySelector('.bs-cfg').textContent.includes('localBaseAudioHint'),'the reference path is labelled as the engine machine path');
     check(document.querySelector('.bs-cfg').textContent.includes('localPresetApplied'),'preset application is reported');
     const command=document.querySelector('pre[aria-label="ttsLocalStartCommand"]');
     check(!!command&&command.textContent.includes('vllm serve'),'qwen start command: '+(command?command.textContent:'none'));

@@ -94,10 +94,14 @@ function makeRun() {
 apply(
   {
     effect: fn => fn(),
+    directoryPickerController: { async pick() { return temporary } },
     webServer: { register(value) { route = value; return () => {} } },
     logger: { info() {}, warn() {}, error() {} },
   },
-  { tts: { platform: 'darwin', run: makeRun() } },
+  { tts: { platform: 'darwin', run: makeRun(), mossOptions: {
+    filesFor: () => [],
+    engineFactory: () => ({ close() {}, async synthesize() { return { audio: Buffer.from('RIFFmockwav'), mime: 'audio/wav', ext: '.wav' } } }),
+  } } },
 )
 
 const page = `<!doctype html><html><head><meta charset="utf-8"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div>
@@ -337,6 +341,7 @@ try {
     for(const expected of ['macos','windows','edge','deepseek','openai','local']){
       check(ids.includes(expected),'provider '+expected+' listed: '+ids.join(','));
     }
+    check(!!document.querySelector('.bs-moss-shortcut'),'offline shortcut next to system voices');
     check(!!document.querySelector('.bs-settings-cache'),'cache row is shown');
     const voiceSelect=document.querySelector('select[aria-label="ttsVoice"]');
     check(!!voiceSelect,'voice select is present');
@@ -371,6 +376,28 @@ try {
     await until(()=>[...document.querySelectorAll('.bs-settings-body select')].some(node=>node.getAttribute('aria-label')==='ttsVoice'));
     const edgeVoices=[...document.querySelectorAll('.bs-settings-body select')].find(node=>node.getAttribute('aria-label')==='ttsVoice');
     check(edgeVoices.options.length>5,'edge voices listed: '+edgeVoices.options.length);
+    const shortcut=document.querySelector('.bs-settings-body .bs-moss-shortcut');
+    check(!!shortcut,'MOSS is visible while Edge is selected');
+    shortcut.click();
+    await until(()=>document.querySelector('.bs-settings-body .bs-moss[data-phase="idle"]'));
+    const moss=document.querySelector('.bs-settings-body .bs-moss');
+    const sources=moss.querySelector('select[aria-label="mossSource"]');
+    check([...sources.options].map(o=>o.value).join(',')==='modelscope,huggingface','official model sources');
+    check(moss.querySelector('select[aria-label="ttsVoice"]').options.length===6,'six offline voices');
+    check(moss.querySelector('.bs-moss-primary').textContent==='mossInstall','one click installation');
+    setter.call(sources,'huggingface');sources.dispatchEvent(new Event('change',{bubbles:true}));
+    const offlineVoice=moss.querySelector('select[aria-label="ttsVoice"]');
+    setter.call(offlineVoice,'Weiguo');offlineVoice.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(60);
+    moss.querySelector('.bs-moss-primary').click();
+    await until(()=>moss.dataset.phase==='ready' && moss.textContent.includes('mossEnabled'));
+    const selected=moss.querySelector('select[aria-label="ttsVoice"]');
+    check(selected.value==='Weiguo','installation remembers selected voice: '+selected.value);
+    check(moss.querySelector('.bs-moss-primary').textContent==='mossListen','offline preview');
+    moss.querySelector('.bs-moss-remove').click();
+    await until(()=>moss.textContent.includes('mossRemoveHint'));
+    [...moss.querySelectorAll('button')].find(b=>b.textContent==='mossRemove').click();
+    await until(()=>providerSelect.value==='macos');
     chooseProvider('local');
     await until(()=>document.querySelector('.bs-settings-body select[aria-label="ttsLocalPreset"]'));
     const status=document.querySelector('.bs-settings-body .bs-local-status');
@@ -385,7 +412,7 @@ try {
     return true;
   })()`), true)
 
-  // A preset fills only empty fields: the typed address survives, and the
+  // A typed address survives a change of preset, and the
   // clone-only pair follows the selected preset.
   assert.equal(await evaluate(`(async()=>{
     setInput('input[aria-label="ttsLocalBaseUrl"]','${deadUrl}');
@@ -395,14 +422,17 @@ try {
     const address=document.querySelector('input[aria-label="ttsLocalBaseUrl"]').value;
     check(address==='${deadUrl}','preset must not overwrite a typed address: '+address);
     check(document.querySelector('input[aria-label="ttsLocalModel"]').value==='kokoro','model comes from the preset');
-    check(document.querySelector('input[aria-label="ttsLocalVoice"]').value==='af_heart','voice comes from the preset');
+    check(document.querySelector('input[aria-label="ttsLocalVoice"]').value==='zf_xiaobei','voice comes from the preset');
     check(document.querySelector('select[aria-label="ttsLocalFormat"]').value==='wav','format comes from the preset');
     check(document.body.textContent.includes('localPresetApplied'),'preset application is reported');
     check(!document.querySelector('input[aria-label="ttsLocalRefAudio"]'),'clone fields are hidden for kokoro (it cannot clone)');
     choose('ttsLocalPreset','vllm-omni-qwen3');
+    await until(()=>document.querySelector('input[aria-label="ttsLocalVoice"]').value==='vivian');
+    check(!document.querySelector('input[aria-label="ttsLocalRefAudio"]'),'CustomVoice only accepts speakers');
+    choose('ttsLocalPreset','vllm-omni-qwen3-base');
     await until(()=>document.querySelector('input[aria-label="ttsLocalRefAudio"]'));
     check(!!document.querySelector('input[aria-label="ttsLocalRefText"]'),'reference text for a cloning preset');
-    check(document.body.textContent.includes('localRefAudioHint'),'reference path is labelled as an engine-machine path');
+    check(document.body.textContent.includes('localBaseAudioHint'),'reference path is labelled as an engine-machine path');
     choose('ttsLocalPreset','kokoro-fastapi');
     await until(()=>!document.querySelector('input[aria-label="ttsLocalRefAudio"]'));
     return true;
@@ -417,7 +447,7 @@ try {
   })()`), true)
   const savedDead = (await (await fetch(`${api}/tts/settings`)).json()).settings.local
   assert.deepEqual(savedDead, localForm.toLocalPatch({
-    preset: 'kokoro-fastapi', baseUrl: deadUrl, model: 'kokoro', voice: 'af_heart', format: 'wav',
+    preset: 'kokoro-fastapi', baseUrl: deadUrl, model: 'kokoro', voice: 'zf_xiaobei', format: 'wav',
   }), 'save writes exactly the toLocalPatch shape')
   assert.equal(Object.hasOwn(savedDead, 'endpoint'), false, 'the legacy endpoint key is gone')
   assert.equal(Object.hasOwn(savedDead, 'device'), false, 'the removed device key is gone')
@@ -435,7 +465,7 @@ try {
   })()`), true)
   const savedReady = (await (await fetch(`${api}/tts/settings`)).json()).settings.local
   assert.deepEqual(savedReady, localForm.toLocalPatch({
-    preset: 'kokoro-fastapi', baseUrl: engineUrl, model: 'kokoro', voice: 'af_heart', format: 'wav',
+    preset: 'kokoro-fastapi', baseUrl: engineUrl, model: 'kokoro', voice: 'zf_xiaobei', format: 'wav',
   }), 'the saved local segment round-trips the shared patch')
 
   // The voice list can only be read through the saved settings, so the refresh
@@ -446,6 +476,8 @@ try {
     check(!button().disabled,'refresh is enabled while the endpoint matches the saved settings');
     setInput('input[aria-label="ttsLocalBaseUrl"]','${engineOrigin}/v2');
     await until(()=>button() && button().disabled);
+    check(document.querySelector('.bs-local-status').dataset.kind==='unsaved','saved status is hidden after edits');
+    check([...document.querySelectorAll('.bs-settings-foot button')].find(node=>node.textContent==='ttsTest').disabled,'save before testing a different endpoint');
     setInput('input[aria-label="ttsLocalBaseUrl"]','${engineUrl}');
     await until(()=>button() && !button().disabled);
     return true;
@@ -517,6 +549,7 @@ try {
     // Quick setup fills the base URL and model for a known service.
     const preset=document.querySelector('.bs-settings-body select[aria-label="ttsPreset"]')||[...document.querySelectorAll('.bs-settings-body select')].find(node=>[...node.options].some(option=>option.value==='siliconflow'));
     check(!!preset,'quick setup select');
+    check([...document.querySelectorAll('.bs-settings-body .bs-tts-field input')].every(input=>!input.value),'custom API fields start empty');
     const presetSetter=Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value').set;
     presetSetter.call(preset,'siliconflow');preset.dispatchEvent(new Event('change',{bubbles:true}));
     await wait(150);
@@ -534,6 +567,25 @@ try {
   assert.equal(ttsSettings.settings.provider, 'openai')
   assert.equal(ttsSettings.settings.autoVoice, false, 'picking a manual voice turns automatic off')
   assert.equal(ttsSettings.settings.openai.baseUrl, 'https://api.siliconflow.cn/v1')
+
+  // The native picker is injected. The Host persists each location independently.
+  assert.equal(await evaluate(`(async()=>{
+    const row=kind=>dialog().querySelector('[data-storage="'+kind+'"]')
+    for(const kind of ['audiobooks','cache']){
+      row(kind).querySelector('[data-action=choose]').click()
+      await until(()=>row(kind).querySelector('[data-action=reset]'))
+    }
+    await closeSettings()
+    await openSettings()
+    tab('settingsTabSpeech').click()
+    await until(()=>row('cache')?.querySelector('[data-action=reset]'))
+    check(row('audiobooks').textContent.includes('BookBerth Audiobooks'),'audiobook directory')
+    check(row('cache').textContent.includes('BookBerth Cache'),'cache directory')
+    row('cache').querySelector('[data-action=reset]').click()
+    await until(()=>!row('cache').querySelector('[data-action=reset]'))
+    check(!!row('audiobooks').querySelector('[data-action=reset]'),'resetting the cache must not move books')
+    return true
+  })()`),true)
 
   // The cache can be cleared from the same tab.
   assert.equal(await evaluate(`(async()=>{

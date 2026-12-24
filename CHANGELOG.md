@@ -2,6 +2,26 @@
 
 ## Unreleased / 未发布
 
+## [0.7.4]
+
+- macOS 和 Windows 支持一键下载并启用 MOSS 离线朗读，提供六种中文音色。支持 ModelScope 和 Hugging Face、暂停续传和换源。朗读设置按本机、在线和高级选项分组。\
+  Install MOSS offline speech on macOS and Windows with six Chinese voices. Pause, resume or switch between ModelScope and Hugging Face. Read-aloud settings group on-device, online and advanced options.
+
+- 在任何朗读方式下都能直接打开 MOSS 下载面板。未配置服务地址时，自定义 API 不再自动填入示例模型和音色。\
+  Open MOSS from any speech provider. An unconfigured custom API no longer shows a sample model and voice.
+- 阅读器的字号、行距和页边距滑杆两端加入「−」「+」按钮，可逐步微调。\
+  Use the minus and plus buttons beside each reader slider to adjust font size, line spacing and margins one step at a time.
+- 修复本地语音切换预设时沿用旧模型、连接状态误报和语言设置失效的问题。Kokoro 默认使用普通话，Qwen3 分开配置预设音色与声音克隆。修复 macOS 部分音色缺失。\
+  Fixed stale model and voice choices, misleading connection status, language overrides and missing macOS voices. Kokoro defaults to Mandarin. Qwen3 has separate speaker and cloning presets.
+
+- 在「书架设置 → 朗读」分别选择有声书和逐句缓存的保存位置。更改目录后，已有有声书仍可从原位置播放。\
+  Choose separate folders for audiobooks and the read-aloud cache in Shelf settings → Read Aloud. Existing audiobooks still play from their original locations.
+
+- EPUB 讨论页与预览跟随 DSH 外观，自动定位并高亮选中段落。侧栏支持调整字体、字号和行距，复制选区或本页原文，以及查看来源和保存时间。\
+  The EPUB discussion page and preview follow DSH’s appearance and scroll to the highlighted passage. Adjust typeface, text size and line spacing, copy the passage or page, and check the source and save time.
+- 新讨论默认只依据本页。可在预览中选择查阅全书、补充背景知识或联网查询。使用默认工作区时，可在书架设置的「通用」中指定回答范围。\
+  New discussions default to the current page. Choose whether to consult the book, add background knowledge or search the web in the preview, or set the scope for a preset workspace in General.
+
 ## [0.7.3]
 
 - 书架设置加入 EPUB 排版预览，字号、行距和页边距可拖动调整。朗读和通用设置精简了说明。\

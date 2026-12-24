@@ -69,7 +69,7 @@ function fakeTransport(handlers) {
 
 test('the preset table matches the Host contract', () => {
   assert.deepEqual(PRESETS.map((preset) => preset.id), [
-    'kokoro-fastapi', 'vllm-omni-qwen3', 'xinference-cosyvoice2', 'custom',
+    'kokoro-fastapi', 'vllm-omni-qwen3', 'vllm-omni-qwen3-base', 'xinference-cosyvoice2', 'custom',
   ])
   assert.deepEqual(PRESETS.map((preset) => ({
     baseUrl: preset.baseUrl,
@@ -80,16 +80,20 @@ test('the preset table matches the Host contract', () => {
     supports: { ...preset.supports },
   })), [
     {
-      baseUrl: 'http://127.0.0.1:8880/v1', model: 'kokoro', voice: 'af_heart', format: 'wav',
+      baseUrl: 'http://127.0.0.1:8880/v1', model: 'kokoro', voice: 'zf_xiaobei', format: 'wav',
       voicesEndpoint: true, supports: { clone: false, streaming: false },
     },
     {
       baseUrl: 'http://127.0.0.1:8091/v1', model: 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
-      voice: 'vivian', format: 'wav', voicesEndpoint: true, supports: { clone: true, streaming: true },
+      voice: 'vivian', format: 'wav', voicesEndpoint: true, supports: { clone: false, streaming: true },
+    },
+    {
+      baseUrl: 'http://127.0.0.1:8091/v1', model: 'Qwen/Qwen3-TTS-12Hz-1.7B-Base',
+      voice: '', format: 'wav', voicesEndpoint: false, supports: { clone: true, streaming: true },
     },
     {
       baseUrl: 'http://127.0.0.1:9997/v1', model: 'cosyvoice2-0.5b', voice: '中文女', format: 'wav',
-      voicesEndpoint: true, supports: { clone: true, streaming: false },
+      voicesEndpoint: false, supports: { clone: false, streaming: false },
     },
     {
       baseUrl: '', model: '', voice: '', format: 'wav',
@@ -169,7 +173,7 @@ test('applying a preset fills empty fields only and reports what it filled', () 
   assert.equal(empty.form.preset, 'kokoro-fastapi')
   assert.equal(empty.form.baseUrl, 'http://127.0.0.1:8880/v1')
   assert.equal(empty.form.model, 'kokoro')
-  assert.equal(empty.form.voice, 'af_heart')
+  assert.equal(empty.form.voice, 'zf_xiaobei')
 
   // A typed address, model and format survive; only fields left empty change.
   const typed = applyPreset({
@@ -181,8 +185,17 @@ test('applying a preset fills empty fields only and reports what it filled', () 
   assert.equal(typed.form.format, 'mp3')
   assert.deepEqual(typed.filled, ['model'])
 
-  // The clone preset never touches the reference pair.
-  const qwen = applyPreset({}, 'vllm-omni-qwen3')
+  const qwen = applyPreset(empty.form, 'vllm-omni-qwen3')
+  assert.equal(qwen.form.baseUrl, 'http://127.0.0.1:8091/v1')
+  assert.match(qwen.form.model, /-CustomVoice$/)
+  assert.equal(qwen.form.voice, 'vivian')
+  const base = applyPreset(qwen.form, 'vllm-omni-qwen3-base').form
+  assert.equal(base.voice, '')
+  assert.equal(validateLocalForm(base).errors.refAudio, 'localErrorRefAudioRequired')
+  base.refAudio = '/voices/me.wav'
+  assert.equal(validateLocalForm(base).ok, true)
+  assert.deepEqual(applyPreset(base, 'kokoro-fastapi').form, empty.form)
+  assert.equal(applyPreset(base, 'custom').form.refAudio, '')
   assert.equal(qwen.form.refAudio, '')
   assert.equal(qwen.form.refText, '')
   assert.equal(qwen.form.supports, undefined)
@@ -273,7 +286,7 @@ test('toLocalPatch writes exactly the Host local segment', () => {
   assert.equal(kokoro.refText, '')
 })
 
-test('status line classifies the four kinds', () => {
+test('status line distinguishes configuration, connectivity and synthesis failures', () => {
   const empty = describeLocalStatus({ settings: {} })
   assert.equal(empty.kind, 'unconfigured')
   assert.equal(empty.labelKey, LOCAL_STATUS_LABEL_KEYS.unconfigured)
@@ -298,6 +311,7 @@ test('status line classifies the four kinds', () => {
     capabilities: { local: { configured: true, reachable: true, preset: 'kokoro-fastapi', lastSuccessAt: 1_764_000_000_000 } },
     settings: settings({ ...KOKORO.local }),
   })
+  assert.equal(describeLocalStatus({ capabilities: { reachable: true, lastError: { status: 400 } } }).kind, 'failed')
   assert.equal(ready.kind, 'ready')
   assert.equal(ready.labelKey, LOCAL_STATUS_LABEL_KEYS.ready)
   assert.equal(ready.lastSuccessAt, 1_764_000_000_000)
@@ -339,12 +353,13 @@ test('failure copy distinguishes a dead service from a rejected request', () => 
 
 test('clone-only fields follow the preset supports table', () => {
   assert.deepEqual(visibleLocalFields('kokoro-fastapi'), ['baseUrl', 'model', 'voice', 'format', 'language'])
-  assert.deepEqual(visibleLocalFields('vllm-omni-qwen3'), ['baseUrl', 'model', 'voice', 'format', 'language', 'refAudio', 'refText'])
-  assert.deepEqual(visibleLocalFields('xinference-cosyvoice2'), ['baseUrl', 'model', 'voice', 'format', 'language', 'refAudio', 'refText'])
+  assert.deepEqual(visibleLocalFields('vllm-omni-qwen3'), ['baseUrl', 'model', 'voice', 'format', 'language'])
+  assert.deepEqual(visibleLocalFields('vllm-omni-qwen3-base'), ['baseUrl', 'model', 'format', 'language', 'refAudio', 'refText'])
+  assert.deepEqual(visibleLocalFields('xinference-cosyvoice2'), ['baseUrl', 'model', 'voice', 'format'])
   // Custom endpoints may be a cloning engine, so the pair stays visible.
   assert.ok(visibleLocalFields('custom').includes('refAudio'))
   // A form or settings wrapper works too.
-  assert.ok(visibleLocalFields({ local: { preset: 'xinference-cosyvoice2' } }).includes('refText'))
+  assert.ok(!visibleLocalFields({ local: { preset: 'xinference-cosyvoice2' } }).includes('refText'))
   assert.equal(visibleLocalFields('kokoro-fastapi').includes('refText'), false)
 
   assert.deepEqual(presetFacts('kokoro-fastapi'), {

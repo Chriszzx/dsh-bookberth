@@ -3,10 +3,12 @@
 // directory must not break synthesis.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTtsCache, createTtsService } from '../tts.js'
+
+const wavName = digit => digit.repeat(64) + '.wav'
 
 async function withCache(t, options = {}) {
   const root = await mkdtemp(join(tmpdir(), 'bookshelf-tts-cache-'))
@@ -17,9 +19,9 @@ async function withCache(t, options = {}) {
 test('stores and returns exact audio bytes', async t => {
   const { cache } = await withCache(t)
   const bytes = Buffer.from([1, 2, 3, 4])
-  assert.equal(await cache.get('x.wav'), null)
-  await cache.put('x.wav', bytes)
-  const hit = await cache.get('x.wav')
+  assert.equal(await cache.get(wavName('d')), null)
+  await cache.put(wavName('d'), bytes)
+  const hit = await cache.get(wavName('d'))
   assert.ok(Buffer.isBuffer(hit))
   assert.deepEqual([...hit], [1, 2, 3, 4])
   const stats = await cache.stats()
@@ -30,23 +32,23 @@ test('stores and returns exact audio bytes', async t => {
 
 test('evicts least recently used files once over the limit', async t => {
   const { root, cache } = await withCache(t, { limitBytes: 10 })
-  await cache.put('a.wav', Buffer.alloc(4))
-  await cache.put('b.wav', Buffer.alloc(4))
+  await cache.put(wavName('a'), Buffer.alloc(4))
+  await cache.put(wavName('b'), Buffer.alloc(4))
   // Touch a so b becomes the least recently used.
-  await cache.get('a.wav')
+  await cache.get(wavName('a'))
   await new Promise(resolve => setTimeout(resolve, 20))
-  await cache.put('c.wav', Buffer.alloc(4))
+  await cache.put(wavName('c'), Buffer.alloc(4))
   const names = await readdir(join(root, 'tts-cache'))
   assert.ok(names.length <= 3)
   const total = await cache.stats()
   assert.ok(total.bytes <= 10, `cache kept ${total.bytes} bytes`)
   // The newest file is always kept.
-  assert.ok(names.includes('c.wav'))
+  assert.ok(names.includes(wavName('c')))
 })
 
 test('clear removes the directory and reports zero usage', async t => {
   const { root, cache } = await withCache(t)
-  await cache.put('x.wav', Buffer.alloc(8))
+  await cache.put(wavName('d'), Buffer.alloc(8))
   assert.equal((await cache.stats()).entries, 1)
   assert.deepEqual(await cache.clear(), { ok: true })
   assert.equal((await cache.stats()).entries, 0)
@@ -57,8 +59,8 @@ test('a damaged cache directory does not break reads or writes', async t => {
   const { root, cache } = await withCache(t)
   // A regular file where the cache directory should be.
   await writeFile(join(root, 'tts-cache'), 'not a directory')
-  assert.equal(await cache.get('x.wav'), null)
-  await assert.rejects(cache.put('x.wav', Buffer.from([1])))
+  assert.equal(await cache.get(wavName('d')), null)
+  await assert.rejects(cache.put(wavName('d'), Buffer.from([1])))
 })
 
 test('upgrading from 0.6.6 or next: fixed-provider audio is playable without contacting the provider again', async t => {
@@ -128,11 +130,11 @@ test('the cache key covers preset, model, voice, reference hash, speed and text'
 
   // Reference audio enters through the first 16 hex chars of sha256(path \0 text).
   await service.updateSettings({
-    local: { preset: 'kokoro-fastapi', model: 'kokoro', refAudio: '/models/ref.wav', refText: '参考文本' },
+    local: { preset: 'custom', model: 'kokoro-v2', refAudio: '/models/ref.wav', refText: '参考文本' },
   })
   const cloned = await synthesize('同一句。')
   assert.equal(cloned.cached, false)
-  assert.notEqual(cloned.name, first.name)
+  assert.notEqual(cloned.name, presetChanged.name)
 
   // A different reference transcript never reuses the previous clone audio.
   await service.updateSettings({ local: { refText: '另一段文本' } })
@@ -151,3 +153,42 @@ test('the cache key covers preset, model, voice, reference hash, speed and text'
   assert.equal((await synthesize('同一句。')).name, encoded.name)
   assert.equal(calls, 7, 'each distinct configuration synthesised exactly once')
 })
+
+for (const platform of ['darwin', 'win32']) {
+  test('audio folders survive restart, disconnection and independent reset on ' + platform, async t => {
+    const { root } = await withCache(t)
+    const disk = join(root, "Reader's 语音盘")
+    await mkdir(disk)
+    const run = async (_, args) => {
+      const out = platform === 'darwin' ? args[args.indexOf('-o') + 1]
+        : args.at(-1).match(/SetOutputToWaveFile\('(.+?)'\)/)[1].replaceAll("''", "'")
+      await writeFile(out, 'RIFFtest')
+    }
+    const load = async () => {
+      const tts = createTtsService({ rootDir: root, platform, run, logger: { warn() {} } })
+      await tts.load()
+      return tts
+    }
+    const service = await load()
+    await Promise.all([service.setDirectory('cache', disk), service.setDirectory('audiobooks', disk)])
+    await service.updateSettings({ speed: 1.25 })
+    const active = await load()
+    assert.equal(active.cache.dir, join(disk, 'BookBerth Cache'))
+    assert.equal(active.storage().audiobooks.path, join(disk, 'BookBerth Audiobooks'))
+    const speak = text => active.synthesize({ provider: platform === 'darwin' ? 'macos' : 'windows', text })
+    const audio = await speak('开头。')
+    assert.equal(await readFile(join(active.cache.dir, audio.name), 'utf8'), 'RIFFtest')
+    await rename(disk, disk + '-offline')
+    const temporary = await speak('下一句。')
+    assert.equal(temporary.temporary, true)
+    assert.deepEqual((await active.readAudio(temporary.name)).audio, temporary.audio)
+    await assert.rejects(stat(disk), { code: 'ENOENT' })
+    await rename(disk + '-offline', disk)
+    assert.equal((await speak('开头。')).cached, true)
+    await active.setDirectory('cache', '')
+    assert.deepEqual((await active.readAudio(audio.name)).audio, audio.audio)
+    const reopened = await load()
+    assert.equal(reopened.storage().cache.custom, false)
+    assert.equal(reopened.storage().audiobooks.custom, true)
+  })
+}

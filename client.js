@@ -16,7 +16,7 @@ window.__ModuleLoader__.load({
     const ASSET_ROOT = 'bookshelf/assets'
     // Bump when a served browser asset changes so a loaded page cannot keep an
     // older module from its HTTP cache.
-    const ASSET_VERSION = '30'
+    const ASSET_VERSION = '35'
     const DISCUSSION_WORKSPACE_KEY = 'bookshelf.discussion.workspace.v1'
     const APPLE_BOOKS_ENABLED_KEY = 'bookshelf.appleBooks.enabled.v1'
     // Shelf arrangement is a reading preference, so it survives a page reload
@@ -52,7 +52,21 @@ window.__ModuleLoader__.load({
     // resolution used to paint the reading frame. This stays inline: the
     // first paint needs it synchronously.
 
-    const CSS = `
+    const DISCUSSION_TEXT_CSS = `
+.bsb-header{display:flex;align-items:center;gap:10px;flex:none;position:relative;text-align:left}
+.bsb-source{flex:1;min-width:0}
+.bsb-header .bsb-title,.bsb-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bsb-header .bsb-title{margin:0;font:inherit;font-weight:600;font-size:15px;line-height:1.45;color:var(--dsw-alias-label-primary)}
+.bsb-meta span{overflow:hidden;text-overflow:ellipsis}
+.bsb-meta span+span{flex:none;white-space:pre;max-width:50%}
+.bsb-meta{display:flex;margin-top:3px;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
+.bsb-segment,.bsb-quote{margin:0 auto;white-space:pre-wrap;overflow-wrap:anywhere;max-width:36em;user-select:text;-webkit-user-select:text;cursor:text}
+.bsb-segment .bsb-gap{display:block;white-space:normal;height:.65em}
+.bsb-segment mark,.bsb-quote{color:inherit;background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#5288db) 17%,transparent);border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.bsb-quote{padding:10px 14px;margin-bottom:16px;font-size:14px;line-height:1.55}
+`
+
+    const CSS = DISCUSSION_TEXT_CSS + `
 .bs-root{--bs-top-clearance:0px;--bs-popover-top:calc(var(--bs-top-clearance) + 56px);box-sizing:border-box;position:relative;display:flex;flex-direction:column;container:bookshelf / inline-size;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit}
 /* Windows captions already sit above main; only macOS overlays its chrome. */
 :root[data-platform="darwin"] .bs-root{--bs-top-clearance:var(--dsh-frame-top-clearance,0px)}
@@ -393,14 +407,25 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-reading-delete:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-state-error-primary)}
 .bs-reading-delete:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .bs-reading-empty{padding:12px 8px;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
-.bs-discussion-backdrop{position:absolute;inset:0;z-index:30;background:color-mix(in srgb,var(--dsw-alias-bg-base) 72%,transparent);display:flex;align-items:center;justify-content:center;padding:20px}
-.bs-discussion-dialog{display:flex;flex-direction:column;gap:14px;width:min(560px,100%);max-height:100%;overflow:auto;padding:20px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);box-shadow:0 20px 60px -25px var(--dsw-alias-label-secondary);outline:none}
-.bs-discussion-dialog h2{margin:0;font-size:16px;line-height:1.4}
-.bs-discussion-dialog p{margin:0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
-.bs-discussion-summary{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.bs-discussion-preview{margin:0;max-height:150px;overflow:auto;padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;font:inherit;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
-.bs-discussion-workspace{display:flex;flex-direction:column;gap:6px;font-size:12px}
-.bs-discussion-workspace select{width:100%;min-width:0;padding:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit}
+.bs-discussion-backdrop{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:8px;color:var(--dsw-alias-label-primary)}
+.bs-discussion-dialog{display:flex;flex-direction:column;gap:14px;width:min(540px,100%);max-height:100%;overflow:auto;padding:22px;overscroll-behavior:contain;outline:none}
+.bs-discussion-dialog>*{flex:none}
+.bs-discussion-dialog h2{margin:0;font-size:18px;line-height:1.4;font-weight:600}
+.bs-discussion-dialog p{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
+.bs-discussion-summary{padding:14px 16px 0;border-radius:14px;display:flow-root;background:var(--dsw-alias-bg-layer-1);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1);min-height:0}
+.bs-discussion-summary .bsb-header{padding-bottom:11px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.bs-discussion-preview{height:clamp(112px,29vh,268px);overflow:auto;overscroll-behavior:contain;padding:12px 3px 12px 0;margin-bottom:12px}
+.bs-discussion-workspace,.bs-discussion-scope>button{display:flex;align-items:center;gap:12px;font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}
+.bs-discussion-workspace select{flex:1;min-width:0;max-width:72%;margin-left:auto;padding:8px;color:inherit;font:inherit;text-overflow:ellipsis}
+.bs-discussion-scope>button{width:100%;background:transparent;cursor:pointer;text-align:left;border:0;padding:6px 0}
+.bs-discussion-scope>button span{margin-left:auto;color:var(--dsw-alias-label-secondary);text-align:right}
+.bs-discussion-scope>button[aria-expanded=true] svg{transform:rotate(180deg)}
+.bs-discussion-scope>div{display:flex;flex-wrap:wrap;gap:4px 20px;padding:8px 0}
+.bs-discussion-scope label{font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer;min-height:24px}
+.bs-discussion-scope input{margin:0;accent-color:var(--dsw-alias-brand-primary)}
+.bs-pref-group>.bs-discussion-scope{border-top:1px solid var(--dsw-alias-border-l1);padding-block:5px}
+.bs-discussion-dialog :is(.bs-discussion-preview,.bs-discussion-scope button):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+@container bookshelf (width < 480px){.bs-discussion-dialog{padding:16px;gap:10px}.bs-discussion-summary{padding:12px 12px 0}}
 
 /* Same 12px chevron the DSH settings selects use: hidden native arrow, one
    shared glyph inset 12px from the right edge. */
@@ -679,11 +704,11 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-type-scale{padding-top:10px}
 .bs-type-caption{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;line-height:1.4;gap:8px}
 .bs-type-caption span{font-size:12px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
-.bs-type-track{display:flex;align-items:center;gap:10px;margin:1px -4px 0}
-.bs-type-step{display:grid;place-items:center;flex:none;color:var(--dsw-alias-label-primary);background:none;border:none;width:32px;height:32px;border-radius:8px;cursor:pointer;padding:0;font:500 14px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
-.bs-type-step:last-child{font-size:23px}
+.bs-type-track{display:flex;align-items:center;gap:10px;margin:3px -2px 0}
+.bs-type-step{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:2px solid transparent;border-radius:50%;background:color-mix(in srgb,currentColor 9%,transparent) padding-box;color:var(--dsw-alias-label-primary);cursor:pointer;touch-action:manipulation}
 .bs-type-step:disabled{opacity:.35;cursor:default}
-.bs-type-step:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+.bs-type-step:hover:not(:disabled){background-color:color-mix(in srgb,currentColor 15%,transparent)}
+.bs-type-step:active:not(:disabled){background-color:color-mix(in srgb,currentColor 23%,transparent);transform:scale(.92)}
 .bs-type-panel .bs-type-track input[type="range"]{appearance:none;padding:0;flex:1;min-width:0;margin:0;height:28px;background:transparent;border:0;box-shadow:none;cursor:pointer;touch-action:pan-y}
 .bs-type-track input::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:linear-gradient(to right,var(--dsw-alias-brand-primary) var(--bs-fill),color-mix(in srgb,currentColor 14%,transparent) var(--bs-fill))}
 .bs-type-track input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;margin-top:-6.5px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.1),0 1px 5px rgba(0,0,0,.23)}
@@ -767,8 +792,21 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-voice-options{width:100%}
 .bs-voice-options summary{display:flex;align-items:center;justify-content:space-between;min-height:42px;cursor:pointer}
 .bs-voice-options[open] summary svg{transform:rotate(90deg)}
-.bs-settings-cache{padding-block:11px}
-.bs-settings-cache span{display:block;color:var(--dsw-alias-label-secondary);margin-top:2px;font-size:12px}
+.bs-settings-cache{flex-direction:column;align-items:stretch;gap:0}
+.bs-audio-location{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0;padding:11px 0}
+.bs-audio-location+.bs-audio-location{border-top:1px solid var(--dsw-alias-border-l1)}
+.bs-audio-location>div:first-child{min-width:0;flex:1 1 180px}
+.bs-audio-location span{color:var(--dsw-alias-label-secondary);font-size:12px}
+.bs-audio-location .bs-audio-path{display:block;margin-top:3px;overflow-wrap:anywhere;line-height:1.5;user-select:text;-webkit-user-select:text}
+.bs-audio-location summary{display:flex;gap:4px;align-items:center;margin-top:3px;color:var(--dsw-alias-label-secondary);list-style:none;font-size:12px;cursor:pointer}
+.bs-audio-location summary::-webkit-details-marker{display:none}
+.bs-audio-location summary span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.bs-audio-location summary svg{flex:none}
+.bs-audio-location details[open] svg{transform:rotate(90deg)}
+.bs-audio-location summary:hover span{color:var(--dsw-alias-label-primary)}
+.bs-audio-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-left:auto}
+.bs-audio-actions .bs-button{font-size:12px;min-height:29px;padding:4px 11px;border-radius:15px}
+.bs-audio-actions .bs-button.bs-audio-reset{box-shadow:none;color:var(--dsw-alias-state-business-primary);padding-inline:4px}
 .bs-settings-foot{display:flex;align-items:center;flex-wrap:wrap;gap:9px;flex:none;padding:12px var(--pref-pad);border-top:1px solid var(--dsw-alias-border-l1);max-height:35%;overflow:auto}
 .bs-settings-foot p{flex:1 1 170px;overflow-wrap:anywhere}
 .bs-settings-actions{display:flex;gap:8px;margin-left:auto}
@@ -1702,27 +1740,38 @@ sup,sub{line-height:0}
     // Icons and the shared React widgets (reading controls, speech controls,
     // dialogs) that the readers and the shelf compose.
 
-    const SIDEBAR_CSS = `
-.bsb-reader{box-sizing:border-box;display:flex;flex-direction:column;min-width:0;height:100%;color:var(--dsw-alias-label-primary);font:inherit}
-.bsb-header{padding:16px;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.bsb-title{margin:0;font-size:17px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
-.bsb-meta{margin-top:5px;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
-.bsb-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.bsb-button{font:inherit;font-size:12px;line-height:1.5;padding:6px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer}
-.bsb-button:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
-.bsb-button:disabled{opacity:.5;cursor:default}
-.bsb-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.bsb-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:24px clamp(18px,4vw,30px) 40px}
-.bsb-segment{white-space:pre-wrap;overflow-wrap:break-word;font-family:'Iowan Old Style','Songti SC','STSong','Noto Serif SC','Noto Serif CJK SC',serif;font-size:17px;line-height:1.8;margin:0 auto;max-width:38em;user-select:text}
-.bsb-message{font-size:13px;line-height:1.7;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
-.bsb-picker{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.bsb-picker-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
-.bsb-picker .bsb-button{text-align:left}
-.bsb-footer{padding:10px 16px;border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
-.bsb-footer[role=alert]{color:var(--dsw-alias-state-error-primary)}
-.bsb-selection{margin-top:20px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
-.bsb-selection summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label-secondary)}
-.bsb-selection p{white-space:pre-wrap;font-size:13px;line-height:1.7}
+    const SIDEBAR_CSS = DISCUSSION_TEXT_CSS + `
+.bsb-reader{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font:inherit;container:discussion / size;--gutter:clamp(14px,5cqw,28px)}
+.bsb-reader,.bsb-reader *{box-sizing:border-box}
+.bsb-reader .bsb-header{padding:13px var(--gutter);border-bottom:1px solid var(--dsw-alias-border-l1);z-index:1}
+.bsb-reader button,.bsb-reader select{font:inherit;font-size:13px;line-height:1.4;color:var(--dsw-alias-label-primary);background:transparent;cursor:pointer;border:0;padding:7px 10px;border-radius:8px;overflow-wrap:anywhere}
+.bsb-reader button:hover:not(:disabled),.bsb-reader button[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover)}
+.bsb-reader button:disabled{opacity:.5;cursor:default}
+.bsb-reader :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.bsb-tools{display:flex;align-items:center;gap:4px}
+.bsb-tools>button{font-size:16px;font-weight:500;display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:50%}
+.bsb-pop{position:absolute;top:calc(100% - 5px);right:12px;width:min(284px,100% - 24px);max-height:calc(100cqh - 82px);overflow:auto;overscroll-behavior:contain;padding:7px;display:flex;flex-direction:column;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2));backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);border-radius:15px}
+.bsb-pop>*{flex:none}
+.bsb-pop button{text-align:left}
+.bsb-info{display:grid;gap:5px;padding:10px 9px 6px;margin-top:6px;border-top:1px solid var(--dsw-alias-border-l1);overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5}
+.bsb-info strong{color:var(--dsw-alias-label-primary)}
+.bsb-control{display:flex;align-items:center;gap:10px;min-height:40px;padding:3px 10px;font-size:13px}
+.bsb-control select{margin-left:auto;min-width:0;background:var(--dsw-alias-interactive-bg-hover);padding:5px 8px}
+.bsb-control input{flex:1;min-width:0;width:0;accent-color:var(--dsw-alias-brand-primary)}
+.bsb-control span{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.bsb-control+button{color:var(--dsw-alias-state-business-primary)}
+.bsb-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px var(--gutter) 32px}
+.bsb-footer{flex:none;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px var(--gutter);border-top:1px solid var(--dsw-alias-border-l1);font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.bsb-footer span{max-height:4.5em;overflow:auto}
+.bsb-footer [role=alert]{color:var(--dsw-alias-state-error-primary)}
+.bsb-footer button,.bsb-empty>button:first-of-type{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1);border-radius:20px;padding:6px 13px;font-weight:500;flex:none}
+.bsb-empty{display:flex;align-items:center;flex-direction:column;padding-top:16cqh;gap:9px;text-align:center;font-size:13px;color:var(--dsw-alias-label-secondary)}
+.bsb-empty>*{flex:none}
+.bsb-empty strong{font-size:16px;color:var(--dsw-alias-label-primary)}
+.bsb-empty p{margin:0 0 8px;max-width:22em;line-height:1.6}
+.bsb-picker{display:grid;width:100%;gap:4px}
+.bsb-picker button{text-align:left}
+@container discussion (width < 320px){.bsb-control{gap:4px;padding-inline:5px}.bsb-header .bsb-title{font-size:14px}.bsb-tools{gap:0}.bsb-footer button{padding-inline:8px}}
 `
 
     function svgIcon(size, children, extra) {
@@ -2502,18 +2551,15 @@ sup,sub{line-height:0}
         children)
     }
 
-    function TypeScale({ label, value, min, max, step, display, smaller, larger, kind, onChange }) {
+    function TypeScale({ label, value, min, max, step, display, smaller, larger, onChange }) {
       const change = number => onChange(Math.max(min, Math.min(max, Number(number.toFixed(2)))))
       const button = increase => {
         const title = increase ? larger : smaller
-        const paths = kind === 'lineHeight'
-          ? (increase ? 'M4 4h16M4 12h16M4 20h16' : 'M4 8h16M4 12h16M4 16h16')
-          : (increase ? 'M3 4v16M21 4v16M9 7h6M9 12h6M9 17h6' : 'M3 4v16M21 4v16M6 7h12M6 12h12M6 17h12')
         return h('button', {
           type: 'button', className: 'bs-type-step', title, 'aria-label': title,
           disabled: increase ? value >= max : value <= min,
           onClick: () => change(value + (increase ? step : -step)),
-        }, kind === 'fontSize' ? 'A' : svgIcon(19, [h('path', { key: 'step', d: paths })]))
+        }, svgIcon(19, h('path', { d: increase ? 'M5 12h14M12 5v14' : 'M5 12h14', strokeWidth: 2.2 })))
       }
       return h('div', { className: 'bs-type-scale' },
         h('div', { className: 'bs-type-caption' }, label, h('span', null, display)),
@@ -2530,15 +2576,15 @@ sup,sub{line-height:0}
       return h(React.Fragment, null,
         h(ReadingFontSettings, { t, settings, onChange, reader }),
         h(TypeScale, {
-          label: t('fontSize'), kind: 'fontSize', min: 12, max: 30, step: 1, value: fontSize, display: fontSize + ' px',
+          label: t('fontSize'), min: 12, max: 30, step: 1, value: fontSize, display: fontSize + ' px',
           smaller: t('fontSmaller'), larger: t('fontLarger'), onChange: fontSize => onChange({ fontSize }),
         }),
         h(TypeScale, {
-          label: t('lineHeight'), kind: 'lineHeight', min: 1.2, max: 2.5, step: 0.05, value: lineHeight, display: lineHeight.toFixed(2) + '×',
+          label: t('lineHeight'), min: 1.2, max: 2.5, step: 0.05, value: lineHeight, display: lineHeight.toFixed(2) + '×',
           smaller: t('lineTighter'), larger: t('lineWider'), onChange: lineHeight => onChange({ lineHeight }),
         }),
         h(TypeScale, {
-          label: t('pageMargins'), kind: 'pageMargins', min: 8, max: 72, step: 2, value: margin, display: margin + ' px',
+          label: t('pageMargins'), min: 8, max: 72, step: 2, value: margin, display: margin + ' px',
           smaller: t('marginLess'), larger: t('marginMore'), onChange: pageMargin => onChange({ pageMargin }),
         }),
         h(SpreadControl, { t, settings, onChange }))
@@ -2944,7 +2990,8 @@ sup,sub{line-height:0}
         }
         const current = settingsRef.current
         if (current === null) return Promise.reject(new Error(t('ttsNotReady')))
-        const key = `${current.provider}\u0000${current.voice}\u0000${current.autoVoice}\u0000${languageRef.current}\u0000${current.speed}\u0000${text}`
+        const localKey = current.provider === 'local' ? JSON.stringify(current.local) : current.moss?.voice || ''
+        const key = `${localKey}\u0000${current.provider}\u0000${current.voice}\u0000${current.autoVoice}\u0000${languageRef.current}\u0000${current.speed}\u0000${text}`
         const cache = audioCacheRef.current
         if (cacheEnabled) {
           const hit = cache.get(key)
@@ -2961,13 +3008,17 @@ sup,sub{line-height:0}
           })
           const budget = provider === 'local'
             ? (await loadClientLib(base, 'tts-local-form')).localSynthesisTimeoutMs(current.local)
-            : TTS_SENTENCE_TIMEOUT_MS
+            : provider === 'moss' ? 185000 : TTS_SENTENCE_TIMEOUT_MS
           let response
           try {
             response = await fetch(resourceUrl(base, `${API_ROOT}/tts/synthesize`), {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ provider, voice, text, speed: current.speed, ...(cacheEnabled ? {} : { cache: false }) }),
+              body: JSON.stringify({
+                provider, voice, text, speed: current.speed,
+                ...(provider === 'local' && languageRef.current ? { language: languageRef.current } : {}),
+                ...(cacheEnabled ? {} : { cache: false }),
+              }),
               signal: AbortSignal.timeout(budget),
             })
           } catch (failure) {
@@ -3024,11 +3075,23 @@ sup,sub{line-height:0}
       // temporary selection queue: its audio is never reused, and a scratch URL
       // that has expired (the Host prunes scratch files after ten minutes) is
       // synthesized once more instead of surfacing a playback error.
-      const playBatch = useCallback(async (batch, startIndex) => {
+      const playBatch = useCallback(async (batch, startIndex, continuation = false) => {
         const run = ++runRef.current
         batchRef.current = batch
         setStatus('loading')
         setError('')
+        // A download can finish after the settings panel has closed. Pick up
+        // the new voice at the next playback, never in the middle of a book.
+        const previous = settingsRef.current
+        if (!continuation && previous && providersRef.current.some(p => p.id === 'moss' && p.available)) {
+          const latest = await requestJson(base, '/tts/settings', { cache: 'no-store' }).catch(() => null)
+          if (runRef.current !== run) return null
+          if (previous === settingsRef.current && latest?.settings &&
+            (previous.provider === 'moss' || latest.settings.provider === 'moss') &&
+            (previous.provider !== latest.settings.provider || previous.moss?.voice !== latest.settings.moss?.voice)) {
+            applySettings(latest.settings)
+          }
+        }
         for (let index = startIndex; index < batch.length; index += 1) {
           if (runRef.current !== run) return null
           indexRef.current = index
@@ -3094,8 +3157,8 @@ sup,sub{line-height:0}
           setStatus('idle')
           return run
         }
-        return playBatch(nextBatch, 0)
-      }, [audioFor, playUrl])
+        return playBatch(nextBatch, 0, true)
+      }, [audioFor, playUrl, base, applySettings])
 
       const start = useCallback(async (driver) => {
         driverRef.current = driver
@@ -3298,6 +3361,7 @@ sup,sub{line-height:0}
           setSecrets(payload.secrets && typeof payload.secrets === 'object' ? payload.secrets : {})
           setLocal(localCapabilitiesOf(payload))
           applySettings(payload.settings || settingsRef.current)
+          return payload
         } catch {
           // Keep the previous list when the service is briefly unavailable.
         }
@@ -3319,7 +3383,6 @@ sup,sub{line-height:0}
     const OPENAI_TTS_PRESETS = [
       { id: 'siliconflow', label: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1', model: 'FunAudioLLM/CosyVoice2-0.5B', voice: 'anna', format: 'mp3' },
       { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'tts-1', voice: 'alloy', format: 'mp3' },
-      { id: 'kokoro', label: '本地 Kokoro (localhost:8880)', baseUrl: 'http://127.0.0.1:8880/v1', model: 'kokoro', voice: 'af_heart', format: 'mp3' },
     ]
 
     function speechLanguageCode(value) {
@@ -3367,6 +3430,7 @@ sup,sub{line-height:0}
       if (!settings) return ''
       if (provider === 'deepseek') return settings.deepseek && settings.deepseek.voice ? settings.deepseek.voice : 'stella'
       if (provider === 'openai') return settings.openai && settings.openai.voice ? settings.openai.voice : ''
+      if (provider === 'moss') return settings.moss?.voice || 'Lingyu'
       if (provider === 'local') return settings.local && settings.local.voice ? settings.local.voice : ''
       if (!settings.autoVoice) {
         if (settings.voice) return settings.voice
@@ -3439,6 +3503,7 @@ sup,sub{line-height:0}
     // from assets/lib/tts-local-form.mjs, so the Plugins page added in a later
     // wave renders the same form instead of a second copy.
     function LocalTtsFields({ t, lib, draft, onChange, capabilities = null, probing = false, client = null, dirty = false, savedLocal = null }) {
+      const voiceRequest = useRef(0)
       const [applied, setApplied] = useState(null)
       const [voices, setVoices] = useState({ status: 'idle', list: [] })
       if (lib === null) {
@@ -3457,25 +3522,36 @@ sup,sub{line-height:0}
       // is typed but unsaved the answer would belong to a different engine, so
       // the button waits for a save instead of listing the wrong voices.
       const savedForm = savedLocal === null ? null : lib.readLocalForm(savedLocal)
-      const endpointDirty = savedForm !== null && (savedForm.baseUrl !== form.baseUrl || savedForm.preset !== form.preset)
+      const endpointDirty = savedForm !== null && (savedForm.baseUrl !== form.baseUrl || savedForm.preset !== form.preset || savedForm.model !== form.model)
       const preset = lib.presetFor(form.preset)
       const facts = lib.presetFacts(form)
       const visible = lib.visibleLocalFields(form)
       const clones = facts.supports.clone && visible.includes('refAudio')
       // No capabilities means "nothing proven yet": describeLocalStatus() then
       // reports the unconfigured state instead of inventing reachability.
-      const status = lib.describeLocalStatus(capabilities === null ? {} : { capabilities, settings: form })
+      const changed = savedForm && JSON.stringify(savedForm) !== JSON.stringify(form)
+      const status = changed
+        ? { kind: 'unsaved', labelKey: 'localStatusUnsaved' }
+        : lib.describeLocalStatus(capabilities === null ? {} : { capabilities, settings: form })
       const capsVoiceList = capabilities !== null && typeof capabilities.voicesEndpoint === 'boolean'
         ? capabilities.voicesEndpoint
         : undefined
       // The saved capabilities are the authority for "the engine has a voice
       // list"; the draft preset says what the form is editing, so both must agree.
       const voicesAvailable = facts.voicesEndpoint && capsVoiceList !== false
-      const update = (field, value) => onChange({ ...draft, local: { ...form, [field]: value } })
+      const resetVoices = () => {
+        voiceRequest.current++
+        setVoices({ status: 'idle', list: [] })
+      }
+      const update = (field, value) => {
+        if (field === 'baseUrl' || field === 'model') resetVoices()
+        setApplied(null)
+        onChange({ ...draft, local: { ...form, [field]: value } })
+      }
       const choosePreset = (id) => {
         const result = lib.applyPreset(form, id)
         setApplied(result.filled.length > 0 ? result : null)
-        setVoices({ status: 'idle', list: [] })
+        resetVoices()
         onChange({ ...draft, local: result.form })
       }
       const refreshVoices = async () => {
@@ -3483,7 +3559,9 @@ sup,sub{line-height:0}
         setVoices((current) => ({ status: 'loading', list: current.list }))
         // refreshVoices() takes no form: the Host lists the saved endpoint, and
         // endpointDirty keeps the button off while the draft differs from it.
+        const request = ++voiceRequest.current
         const result = await client.refreshVoices()
+        if (request !== voiceRequest.current) return
         // The Host answers `source: 'default'` when the engine is down and does
         // not fail then; only a real failure asks the user to type a voice.
         setVoices(result.ok && result.source === 'endpoint'
@@ -3504,7 +3582,7 @@ sup,sub{line-height:0}
           status.lastSuccessAt === undefined ? null : h('span', { className: 'bs-local-status-time' },
             t('localStatusLastSuccess', { time: new Date(status.lastSuccessAt).toLocaleString() })),
           probing ? h('span', { className: 'bs-local-status-checking' }, t('localStatusChecking')) : null,
-          status.kind !== 'ready' && h('p', { className: 'bs-settings-hint' }, t(status.hintKey)),
+          status.hintKey && status.kind !== 'ready' && h('p', { className: 'bs-settings-hint' }, t(status.hintKey)),
           h('p', { className: 'bs-settings-hint' }, t('localColdStartHint')),
         ),
         h(
@@ -3530,7 +3608,7 @@ sup,sub{line-height:0}
             className: 'bs-tts-input',
             'aria-label': 'ttsLocalBaseUrl',
             value: form.baseUrl,
-            placeholder: preset.baseUrl || 'http://127.0.0.1:8880/v1',
+            placeholder: preset.baseUrl || t('localEndpointHint'),
             onChange: (event) => update('baseUrl', event.target.value),
           }),
         ),
@@ -3548,7 +3626,7 @@ sup,sub{line-height:0}
             onChange: (event) => update('model', event.target.value),
           }),
         ),
-        h(
+        visible.includes('voice') && h(
           'div',
           { className: 'bs-tts-field' },
           h('span', null, t('localVoice')),
@@ -3596,7 +3674,9 @@ sup,sub{line-height:0}
             onChange: (event) => update('format', event.target.value),
           }, lib.LOCAL_FORMATS.map((value) => h('option', { key: value, value }, value.toUpperCase()))),
         ),
-        h('details', { className: 'bs-voice-options' },
+        visible.includes('language') && h('details', {
+          className: 'bs-voice-options', key: form.preset, open: preset.id === 'vllm-omni-qwen3-base',
+        },
           h('summary', null, t('voiceOptions'), h(ChevronRightIcon, { size: 15 })),
         clones
           ? h(
@@ -3617,7 +3697,7 @@ sup,sub{line-height:0}
               ),
               // The reference audio lives on the engine machine: the copy has to
               // say so, because a browser file picker would be a lie here.
-              h('p', { className: 'bs-settings-hint' }, t('localRefAudioHint')),
+              h('p', { className: 'bs-settings-hint' }, t(preset.id === 'vllm-omni-qwen3-base' ? 'localBaseAudioHint' : 'localRefAudioHint')),
               h(
                 'label',
                 { className: 'bs-tts-field' },
@@ -3651,9 +3731,173 @@ sup,sub{line-height:0}
       )
     }
 
-    function TtsConfigFields({ t, providers, secrets, draft, onChange, localLib = null, localCaps = null, localProbing = false, localClient = null, localDirty = false, localSaved = null }) {
+    const MOSS_CSS = `
+.bs-moss{display:grid;flex:1 1 100%;gap:10px;min-width:0;padding:13px 0;font-size:13px;color:var(--dsw-alias-label-primary)}
+.bs-moss-head,.bs-moss-line,.bs-moss-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.bs-moss-head strong{font-size:14px;font-weight:600}
+.bs-moss small,.bs-moss-note{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.bs-moss .bs-moss-note{margin:0}
+.bs-moss-line select{flex:0 1 62%;min-width:0;max-width:100%;margin:0;padding:6px 8px;font:inherit;color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}
+.bs-moss-actions{justify-content:flex-start}
+.bs-moss button,.bs-moss-shortcut{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 11px;line-height:1.5;font-size:12.5px;font-weight:500;border-radius:9px;cursor:pointer;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:inherit}
+.bs-moss button:disabled{opacity:.55;cursor:default}
+.bs-moss .bs-moss-primary{color:var(--dsw-alias-label-primary-foreground,#fff);background:var(--dsw-alias-brand-primary);border-color:transparent}
+.bs-moss button:not(:disabled):hover,.bs-moss-shortcut:hover{filter:brightness(.92)}
+.bs-moss .bs-moss-remove{border:none;color:var(--dsw-alias-label-secondary);margin-left:auto}
+.bs-moss [role=alert]{color:var(--dsw-alias-state-error-primary)}
+.bs-moss progress{display:block;width:100%;height:7px;accent-color:var(--dsw-alias-brand-primary)}
+.bs-moss-shortcut{width:100%;justify-content:space-between;text-align:left;padding:10px 12px;margin:0 0 10px;gap:12px;background:var(--dsw-alias-bg-layer-1)}
+.bs-moss-shortcut small{display:block;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary);margin-top:2px}
+.bs-moss-shortcut svg{flex:none}
+.bs-cfg .bs-moss{padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
+.bs-moss-advanced>summary{cursor:pointer;font-size:13px;font-weight:500;padding:10px 0}
+.bs-moss-advanced[open]>div{display:grid;gap:12px;min-width:0}
+`
+
+    function speechProviderLabel(t, item) {
+      const key = { macos: 'voiceMac', windows: 'voiceWindows', moss: 'voiceMoss', edge: 'voiceEdge',
+        deepseek: 'voiceDeepSeek', openai: 'voiceOpenAI', local: 'voiceServer' }[item.id]
+      return key ? t(key) : item.label
+    }
+
+    function MossPanel({ t, base, provider, initialVoice, onVoice, onRefresh, standalone = false }) {
+      const [state, setState] = useState(null)
+      const [source, setSource] = useState('modelscope')
+      const [voice, setVoice] = useState(initialVoice || 'Lingyu')
+      const [busy, setBusy] = useState(false)
+      const [problem, setProblem] = useState('')
+      const [confirm, setConfirm] = useState(false)
+      const [playing, setPlaying] = useState(false)
+      const audio = useRef(null)
+      const actions = useRef(null)
+      const current = useRef(null)
+      const phase = state?.phase
+      const ready = phase === 'ready'
+      const pending = phase === 'downloading' || phase === 'checking' || phase === 'removing'
+      const stop = () => {
+        audio.current?.pause()
+        audio.current = null
+        setPlaying(false)
+      }
+      const apply = next => {
+        const old = current.current
+        current.current = next
+        setState(next)
+        if (!old || next.phase === 'downloading') setSource(next.source)
+        if (next.phase === 'downloading' || next.phase === 'checking' || (!old && next.phase === 'paused')) {
+          setVoice(next.voice)
+          if (old?.voice !== next.voice) onVoice?.(next.voice)
+        }
+        if ((next.phase === 'ready') !== Boolean(provider.configured) || (old && next.active !== old.active)) {
+          onRefresh().catch(() => setProblem(t('mossStatusError')))
+        }
+      }
+      actions.current = apply
+      useEffect(() => {
+        let disposed = false
+        let timer
+        const poll = async () => {
+          try {
+            const next = await requestJson(base, '/tts/moss', { cache: 'no-store' })
+            if (disposed) return
+            actions.current(next)
+            setProblem('')
+            if (['downloading', 'checking', 'removing'].includes(next.phase)) timer = setTimeout(poll, 1000)
+          } catch {
+            if (!disposed) {
+              setProblem(t('mossStatusError'))
+              timer = setTimeout(poll, 4000)
+            }
+          }
+        }
+        if (!busy) void poll()
+        return () => { disposed = true; clearTimeout(timer) }
+      }, [base, busy])
+      useEffect(() => () => { audio.current?.pause(); audio.current = null }, [])
+      const act = async action => {
+        if (busy) return
+        stop()
+        setBusy(true)
+        setProblem('')
+        setConfirm(false)
+        try {
+          if (action === 'enable') {
+            await requestJson(base, '/tts/settings', {
+              method: 'PUT', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ settings: { provider: 'moss', moss: { voice } } }),
+            })
+            await onRefresh()
+          } else {
+            apply(await requestJson(base, '/tts/moss', {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action, source, voice }),
+            }))
+          }
+        } catch (error) {
+          setProblem(error.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+      const preview = async () => {
+        if (audio.current) return stop()
+        const el = new Audio()
+        audio.current = el
+        setProblem('')
+        setPlaying(true)
+        try {
+          const response = await requestJson(base, '/tts/synthesize', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ provider: 'moss', voice, text: t('mossSample'), speed: 1, cache: false }),
+            signal: AbortSignal.timeout(180000),
+          })
+          if (el !== audio.current) return
+          el.src = resourceUrl(base, response.url)
+          el.onended = stop
+          el.onerror = () => { if (el === audio.current) { stop(); setProblem(t('ttsPlaybackFailed')) } }
+          await el.play()
+        } catch (error) {
+          if (el === audio.current) { stop(); setProblem(error.message) }
+        }
+      }
+      const select = (label, value, onSelect, items) => h('label', { className: 'bs-moss-line', key: label },
+        h('span', null, t(label)), h('select', { 'aria-label': t(label), value, disabled: pending || busy,
+          onChange: e => onSelect(e.target.value) },
+        items.map(item => h('option', { key: item.id, value: item.id }, item.label))))
+      const button = (label, click, className) => h('button', { type: 'button', onClick: click, disabled: busy, className }, t(label))
+      const percent = Math.floor(100 * state?.bytes / (state?.total || 1))
+      return h('section', { className: 'bs-moss', 'data-phase': phase || 'loading', 'aria-label': t('voiceMoss') },
+        h('div', { className: 'bs-moss-head' }, h('strong', null, t('voiceMoss')),
+          h('small', null, ready ? t(state.active ? 'mossEnabled' : 'mossInstalled') : t('mossSize'))),
+        h('p', { className: 'bs-moss-note' }, t(ready ? 'mossPrivate' : 'mossIntro')),
+        !ready && select('mossSource', source, setSource, [
+          { id: 'modelscope', label: t('mossChina') }, { id: 'huggingface', label: 'Hugging Face' },
+        ]),
+        select('ttsVoice', voice, id => { stop(); setVoice(id); onVoice?.(id) },
+          provider.voices.map(v => ({ ...v, label: t('moss' + v.id) }))),
+        ((pending && phase !== 'removing') || phase === 'paused') && h('div', { role: 'status' },
+          h('div', { className: 'bs-moss-line' },
+            h('small', null, t(phase === 'checking' ? 'mossChecking' : phase === 'paused' ? 'mossPaused' : 'mossDownloading')),
+            h('small', null, `${percent}% · ${Math.round(state.bytes / 1e6)} / ${Math.round(state.total / 1e6)} MB`)),
+          h('progress', { max: 100, value: percent })),
+        (problem || state?.failure) && h('div', { role: 'alert' }, problem || t(
+          state.failure === 'space' ? 'mossFull' : state.failure === 'runtime' ? 'mossRuntime' : 'mossNetwork')),
+        confirm ? h('div', { className: 'bs-moss-actions' },
+          h('small', null, t('mossRemoveHint')), button('cancel', () => setConfirm(false)), button('mossRemove', () => act('remove')))
+          : state && h('div', { className: 'bs-moss-actions' },
+            ready && button(playing ? 'mossStop' : 'mossListen', preview, 'bs-moss-primary'),
+            ready && standalone && (!state.active || voice !== initialVoice) && button('mossEnable', () => act('enable')),
+            !ready && !pending && button(phase === 'paused' ? 'mossResume' : phase === 'failed' ? 'mossRetry' : 'mossInstall',
+              () => act('install'), 'bs-moss-primary'),
+            phase === 'downloading' && button('mossPause', () => act('pause')),
+            !pending && phase !== 'idle' && button('mossRemove', () => setConfirm(true), 'bs-moss-remove')),
+      )
+    }
+
+    function TtsConfigFields({ t, base, onMossRefresh, providers, secrets, draft, onChange, localLib = null, localCaps = null, localProbing = false, localClient = null, localDirty = false, localSaved = null }) {
       const provider = providers.find((item) => item.id === draft.provider)
       const voices = provider ? provider.voices || [] : []
+      const moss = providers.find(item => item.id === 'moss' && item.available)
       return h(
         React.Fragment,
         null,
@@ -3675,15 +3919,27 @@ sup,sub{line-height:0}
               if (id === 'edge' && !next.autoVoice && providerVoices.length > 0 && !providerVoices.some((voice) => voice.id === next.edge.voice)) {
                 next.edge = { ...next.edge, voice: providerVoices[0].id }
               }
-              if (id === 'deepseek') next.deepseek = { ...next.deepseek, voice: 'stella' }
               onChange(next)
             },
-          }, providers.map((item) => h('option', {
-            key: item.id, value: item.id, disabled: item.available === false,
-          }, `${item.label}${item.available === false
-            ? `（${t('ttsUnavailableHere')}）`
-            : item.configured ? '' : `（${t('ttsNotConfigured')}）`}`))),
+          }, [
+            ['voiceDevice', ['macos', 'windows', 'moss']],
+            ['voiceOnline', ['edge', 'deepseek']],
+            ['voiceAdvanced', ['local', 'openai']],
+          ].map(([group, ids]) => h('optgroup', { label: t(group), key: group },
+            providers.filter(item => ids.includes(item.id)).map(item => h('option', {
+              key: item.id, value: item.id, disabled: item.available === false,
+            }, speechProviderLabel(t, item)))))),
         ),
+        moss && h('style', null, MOSS_CSS),
+        moss && draft.provider === 'moss' && h(MossPanel, {
+          base, t, provider: moss, initialVoice: draft.moss.voice, onRefresh: onMossRefresh,
+          onVoice: voice => onChange({ ...draft, moss: { voice } }),
+        }),
+        moss && draft.provider !== 'moss' && h('button', {
+          type: 'button', className: 'bs-moss-shortcut', onClick: () => onChange({ ...draft, provider: 'moss' }),
+        }, h(SpeechIcon, { size: 20 }), h('span', { style: { flex: 1 } },
+          t('voiceMoss'), h('small', null, t(moss.configured ? 'mossSwitch' : 'mossIntro'))), h(ChevronRightIcon, { size: 15 })),
+        draft.provider === 'local' && h('p', { className: 'bs-settings-hint' }, t('localSectionHint')),
         (draft.provider === 'macos' || draft.provider === 'windows')
           ? h(VoiceSelect, {
               t,
@@ -3766,7 +4022,7 @@ sup,sub{line-height:0}
                 h('span', null, t('ttsBaseUrl')),
                 h('input', {
                   type: 'url', className: 'bs-tts-input', value: draft.openai.baseUrl,
-                  placeholder: 'https://api.siliconflow.cn/v1',
+                  placeholder: t('localEndpointHint'),
                   onChange: (event) => onChange({ ...draft, openai: { ...draft.openai, baseUrl: event.target.value } }),
                 }),
               ),
@@ -3776,7 +4032,6 @@ sup,sub{line-height:0}
                 h('span', null, t('ttsModel')),
                 h('input', {
                   type: 'text', className: 'bs-tts-input', value: draft.openai.model,
-                  placeholder: 'FunAudioLLM/CosyVoice2-0.5B',
                   onChange: (event) => onChange({ ...draft, openai: { ...draft.openai, model: event.target.value } }),
                 }),
               ),
@@ -3786,7 +4041,6 @@ sup,sub{line-height:0}
                 h('span', null, t('ttsVoice')),
                 h('input', {
                   type: 'text', className: 'bs-tts-input', value: draft.openai.voice,
-                  placeholder: 'anna',
                   onChange: (event) => onChange({ ...draft, openai: { ...draft.openai, voice: event.target.value } }),
                 }),
               ),
@@ -3796,7 +4050,7 @@ sup,sub{line-height:0}
                 h('span', null, secrets.openai ? t('ttsKeySet') : t('ttsKeyLabel')),
                 h('input', {
                   type: 'password', className: 'bs-tts-input', value: draft.openaiKey,
-                  placeholder: secrets.openai ? '••••••••' : 'sk-…',
+                  placeholder: secrets.openai ? '••••••••' : '',
                   onChange: (event) => onChange({ ...draft, openaiKey: event.target.value }),
                 }),
               ),
@@ -3837,6 +4091,7 @@ sup,sub{line-height:0}
         autoVoice: settings ? settings.autoVoice !== false : true,
         openai: settings && settings.openai ? { ...settings.openai } : { baseUrl: '', model: '', voice: '', format: 'mp3' },
         deepseek: settings && settings.deepseek ? { ...settings.deepseek } : { voice: 'stella' },
+        moss: { voice: settings?.moss?.voice || 'Lingyu' },
         edge: settings && settings.edge ? { ...settings.edge } : { voice: '', pitch: 0 },
         // Kept as the stored segment: assets/lib/tts-local-form.mjs normalises it
         // when the local form renders, and still reads the legacy `endpoint`.
@@ -3850,6 +4105,7 @@ sup,sub{line-height:0}
       if (draft.provider === 'macos' || draft.provider === 'windows') return draft.autoVoice ? '' : draft.voice
       if (draft.provider === 'deepseek') return draft.deepseek.voice
       if (draft.provider === 'edge') return draft.edge.voice
+      if (draft.provider === 'moss') return draft.moss.voice
       if (draft.provider === 'local') return draft.local.voice
       return draft.openai.voice
     }
@@ -3861,7 +4117,7 @@ sup,sub{line-height:0}
         if (draft[key] !== initial[key]) patch[key] = draft[key]
       }
       const section = draft.provider
-      if (['deepseek', 'openai', 'edge', 'local'].includes(section)) {
+      if (['deepseek', 'openai', 'edge', 'local', 'moss'].includes(section)) {
         const changed = section === 'local' && localLib
           ? localLib.changedLocalFields(draft.local, initial.local)
           : Object.fromEntries(Object.entries(draft[section]).filter(([key, value]) => value !== initial[section][key]))
@@ -3869,7 +4125,7 @@ sup,sub{line-height:0}
       }
       // Older clients use the global voice. Update it only when the chosen
       // provider or its voice changes, so another window's edit survives.
-      if (section !== initial.provider || ttsDraftVoice(draft) !== ttsDraftVoice(initial)) {
+      if (section !== 'moss' && (section !== initial.provider || ttsDraftVoice(draft) !== ttsDraftVoice(initial))) {
         patch.voice = ttsDraftVoice(draft) || ''
       }
       return patch
@@ -4082,7 +4338,7 @@ sup,sub{line-height:0}
         }
       }
 
-      const label = provider ? provider.label : (settings.provider || '')
+      const label = provider ? speechProviderLabel(t, provider) : (settings.provider || '')
       const statusText = status === 'error'
         ? t('ttsFailed') + ': ' + readAloud.error
         : status === 'loading'
@@ -4149,6 +4405,14 @@ sup,sub{line-height:0}
         panels.push(h('div', { className: 'bs-tts-settings', key: 'voice', role: 'dialog', 'aria-label': t('ttsVoice') },
           h(TtsConfigFields, {
             t,
+            base, onMossRefresh: async () => {
+              const latest = await readAloud.refresh()
+              if (!latest || !draftBaseline.current) return
+              draftBaseline.current = { ...draftBaseline.current, provider: latest.settings.provider, moss: latest.settings.moss }
+              setDraft(current => current?.provider === 'moss'
+                ? { ...current, provider: latest.settings.provider, moss: latest.settings.moss }
+                : current)
+            },
             providers: readAloud.providers,
             secrets: readAloud.secrets,
             draft,
@@ -4163,7 +4427,7 @@ sup,sub{line-height:0}
           saveError !== '' ? h('p', { className: 'bs-tts-error' }, saveError) : null,
           h('div', { className: 'bs-tts-actions' },
             h('button', { type: 'button', className: 'bs-button', onClick: () => setVoiceOpen(false), disabled: saving }, t('cancel')),
-            h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: save, disabled: saving }, saving ? t('saving') : t('save')),
+            h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: save, disabled: saving || (draft.provider === 'moss' && !readAloud.providers.find(item => item.id === 'moss')?.configured) }, saving ? t('saving') : t('save')),
           ),
         ))
       }
@@ -4257,6 +4521,7 @@ sup,sub{line-height:0}
       const [error, setError] = useState('')
       const [notice, setNotice] = useState('')
       const [cache, setCache] = useState(null)
+      const [storage, setStorage] = useState(null)
       // Local-engine facts (reachability, voice endpoint, preset table) come from
       // the capabilities route; the form never guesses them from the draft.
       const [localCaps, setLocalCaps] = useState(null)
@@ -4293,6 +4558,7 @@ sup,sub{line-height:0}
             setDraft(ttsDraftFrom(payload.settings || null))
             setLocalCaps(localCapabilitiesOf(payload))
             setCache(payload.cache || null)
+            setStorage(payload.storage || null)
           })
           .catch(() => {
             if (cancelled) return
@@ -4415,14 +4681,68 @@ sup,sub{line-height:0}
         }
       }
 
+      const changeDirectory = async (kind, action) => {
+        if (saving) return
+        setSaving(true)
+        setError('')
+        setNotice('')
+        try {
+          const result = await requestJson(base, '/tts/storage', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, action }),
+          })
+          if (result.cancelled) return
+          setStorage(result.storage)
+          setCache(result.cache)
+          setNotice(t('ttsLocationSaved'))
+        } catch (failure) {
+          setError(t(failure?.status === 503 ? 'ttsPickerUnavailable' : 'ttsLocationFailed'))
+        } finally {
+          setSaving(false)
+        }
+      }
+
       const clearCache = async () => {
+        setSaving(true)
+        setError('')
+        setNotice('')
         try {
           await requestJson(base, '/tts/cache', { method: 'DELETE' })
           setCache({ entries: 0, bytes: 0 })
           setNotice(t('ttsCacheCleared'))
         } catch (failure) {
           setError(failure instanceof Error ? failure.message : String(failure))
+        } finally {
+          setSaving(false)
         }
+      }
+
+      const audioLocation = kind => {
+        const location = storage?.[kind]
+        const isCache = kind === 'cache'
+        const path = location?.path || ''
+        const separator = path.includes('\\') ? '\\' : '/'
+        const parts = path.split(separator)
+        const compact = parts.length > 3 ? ['…', ...parts.slice(-2)].join(separator) : path
+        if (!location && !isCache) return null
+        const label = t(isCache ? 'ttsCacheTitle' : 'ttsAudiobookFolder')
+        const action = (id, key) => h('button', {
+          type: 'button', className: id === 'reset' ? 'bs-button bs-audio-reset' : 'bs-button',
+          disabled: saving, 'data-action': id, 'aria-label': label + ' · ' + t(key),
+          onClick: () => changeDirectory(kind, id),
+        }, t(key))
+        return h('div', { className: 'bs-audio-location', 'data-storage': kind },
+          h('div', null, label,
+            isCache && cache && h('span', null, ' · ', t('ttsCacheStats', { count: cache.entries, size: formatBytes(cache.bytes) || '0 B' })),
+            location && (path === compact
+              ? h('span', { className: 'bs-audio-path' }, path)
+              : h('details', { key: path },
+                  h('summary', { title: path }, h('span', null, compact), h(ChevronRightIcon, { size: 12 })),
+                  h('span', { className: 'bs-audio-path' }, path)))),
+          h('div', { className: 'bs-audio-actions' },
+            location?.custom && action('reset', 'ttsLocationReset'),
+            location && action('choose', 'ttsLocationChoose'),
+            isCache && h('button', { type: 'button', className: 'bs-button', onClick: clearCache,
+              disabled: saving || !cache?.entries }, t('ttsCacheClear'))))
       }
 
       const dialogRef = useRef(null)
@@ -4473,6 +4793,15 @@ sup,sub{line-height:0}
                 ? h('p', { className: 'bs-settings-hint' }, t('ttsLoading'))
                 : h(TtsConfigFields, {
                     t,
+                    base, onMossRefresh: async () => {
+                      const latest = await requestJson(base, '/tts/capabilities')
+                      setPanel(latest)
+                      if (latest.settings.provider === 'moss' || !latest.providers.find(item => item.id === 'moss')?.configured) {
+                        setDraft(current => current?.provider === 'moss'
+                          ? { ...current, provider: latest.settings.provider, moss: latest.settings.moss }
+                          : current)
+                      }
+                    },
                     providers: panel.providers,
                     secrets: panel.secrets,
                     draft,
@@ -4484,11 +4813,7 @@ sup,sub{line-height:0}
                     localDirty,
                     localSaved,
                   })),
-              h('div', { className: 'bs-settings-cache' },
-                h('div', null, t('ttsCacheTitle'), cache && h('span', null,
-                  t('ttsCacheStats', { count: cache.entries, size: formatBytes(cache.bytes) || '0 B' }))),
-                h('button', { type: 'button', className: 'bs-button', onClick: clearCache,
-                  disabled: cache === null || cache.entries === 0 }, t('ttsCacheClear'))),
+              h('div', { className: 'bs-settings-cache' }, audioLocation('audiobooks'), audioLocation('cache')),
             )
           : h('div', { className: 'bs-pref-connections' },
               workspaceChoices !== null && typeof onDiscussionWorkspaceChange === 'function' &&
@@ -4499,9 +4824,10 @@ sup,sub{line-height:0}
                       className: 'bs-setting-select', value: selectedWorkspace, 'aria-label': t('discussionWorkspaceSetting'),
                       onChange: event => onDiscussionWorkspaceChange(event.target.value),
                     }, h('option', { value: '' }, t('discussionWorkspaceAsk')),
-                    workspaceChoices.map(item => h('option', { key: item.workspaceId, value: item.workspaceId },
-                      item.title || item.path || item.workspaceId)))),
-                  h('p', { className: 'bs-settings-hint' }, t('discussionWorkspaceSettingHint'))),
+                    workspaceChoices.map(item => h('option', { key: item.workspaceId, value: item.workspaceId, title: item.path },
+                      workspaceName(item, workspaceChoices))))),
+                  h('p', { className: 'bs-settings-hint' }, t('discussionWorkspaceSettingHint')),
+                  selectedWorkspace && h(DiscussionScope, { key: selectedWorkspace, t, preset: selectedWorkspace })),
               appleBooksAvailable === true && typeof onAppleBooksEnabledChange === 'function' &&
                 h('div', { className: 'bs-pref-group' },
                   h('label', { className: 'bs-setting-toggle' },
@@ -4543,9 +4869,9 @@ sup,sub{line-height:0}
             error && h('p', { className: 'bs-rename-error', role: 'alert' }, error),
             notice && h('p', { className: 'bs-settings-notice', role: 'status' }, notice),
             h('div', { className: 'bs-settings-actions' },
-              h('button', { type: 'button', className: 'bs-button', onClick: testSpeech, disabled: saving || draft === null }, t('ttsTest')),
+              draft?.provider !== 'moss' && h('button', { type: 'button', className: 'bs-button', onClick: testSpeech, disabled: saving || draft === null || (draft.provider === 'local' && localDirty) }, t('ttsTest')),
               h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: saveSpeech,
-                disabled: saving || draft === null }, t('settingsSaveSpeech')))),
+                disabled: saving || draft === null || (draft.provider === 'moss' && !panel?.providers.find(item => item.id === 'moss')?.configured) }, t('settingsSaveSpeech')))),
         ),
       )
     }
@@ -5926,6 +6252,210 @@ sup,sub{line-height:0}
     // ----- [chrome:dialog] -----
     // "Discuss this page" handoff dialog.
 
+    const PAGE_ONLY = Object.freeze({ wholeBook: false, knowledge: false, web: false })
+    const SCOPE_LABELS = { wholeBook: 'discussionBook', knowledge: 'discussionKnowledge', web: 'discussionWeb' }
+    const scopeKey = id => 'bookshelf.discussion.scope.v1.' + id
+    function readDiscussionScope(id) {
+      if (!id) return PAGE_ONLY
+      try {
+        const data = JSON.parse(localStorage.getItem(scopeKey(id)))
+        return Object.freeze({ wholeBook: data?.wholeBook === true, knowledge: data?.knowledge === true, web: data?.web === true })
+      } catch { return PAGE_ONLY }
+    }
+
+    function scopeLabel(t, scope) {
+      return Object.keys(SCOPE_LABELS).filter(key => scope[key]).map(key => t(SCOPE_LABELS[key])).join(' · ') || t('discussionPageOnly')
+    }
+
+    function DiscussionScope({ t, preset, value, onChange, disabled }) {
+      const [defaults, setDefaults] = useState(() => readDiscussionScope(preset))
+      const [failed, setFailed] = useState(false)
+      const scope = value || defaults
+      const [open, setOpen] = useState(false)
+      const change = next => {
+        if (onChange) return onChange(next)
+        try {
+          localStorage.setItem(scopeKey(preset), JSON.stringify(next))
+          setDefaults(next)
+          setFailed(false)
+        } catch { setFailed(true) }
+      }
+      return h('div', { className: 'bs-discussion-scope' },
+        h('button', { type: 'button', disabled, 'aria-expanded': open, onClick: () => setOpen(!open) },
+          t('discussionScope'), h('span', null, scopeLabel(t, scope)), h(ChevronDownIcon)),
+        open ? h('div', null, Object.entries(SCOPE_LABELS).map(([key, label]) =>
+          h('label', { key }, h('input', { type: 'checkbox', disabled, checked: scope[key],
+            onChange: event => change({ ...scope, [key]: event.target.checked }) }), t(label)))) : null,
+        failed ? h('p', { role: 'alert' }, t('discussionScopeFailed')) : null)
+    }
+
+    function workspaceName(item, choices) {
+      const name = entry => (entry.title && entry.title !== entry.workspaceId && entry.title !== 'default-workspace' && entry.title !== entry.path && entry.title)
+        || entry.path?.split(/[\\/]/).filter(Boolean).pop() || entry.workspaceId
+      const label = name(item)
+      if (!choices.some(other => other !== item && name(other) === label)) return label
+      return item.path || item.workspaceId
+    }
+
+    // Resolve tokens above the reader's optional local palette. A live DSH
+    // theme change should also repaint a dialog that is already open.
+    function DiscussionBackdrop({ children, onClose }) {
+      const tick = useThemeTick()
+      const style = useMemo(() => {
+        const host = getComputedStyle(document.body)
+        const values = { colorScheme: dshPrefersDark() ? 'dark' : 'light', accentColor: 'var(--dsw-alias-brand-primary)' }
+        for (const name of [...Object.values(DSH_ALIAS_PROBES), '--dsw-elevation-prominent',
+          ...['bg-mask-1', 'bg-layer-1', 'label-primary-foreground', 'button-primary-fill', 'button-primary-hover',
+            'border-l3', 'border-l4', 'state-business-primary', 'state-error-primary', 'interactive-bg-hover'].map(key => '--dsw-alias-' + key)]) {
+          values[name] = host.getPropertyValue(name).trim() || 'initial'
+        }
+        return values
+      }, [tick])
+      return h('div', { className: 'bs-discussion-backdrop', style,
+        onMouseDown: event => { if (event.target === event.currentTarget) onClose?.() } }, children)
+    }
+
+    // Capture coordinates count Unicode scalars, while the readable text
+    // folds whitespace and inserts paragraph breaks. Align non-space scalars
+    // so repeated passages are never located by their first string match.
+    function passageRange(snapshot) {
+      const first = snapshot.selection?.segments?.[0]
+      if (!first || !snapshot.selection.text) return null
+      const compact = text => text.replace(/\s/g, '')
+      let before = ''
+      for (const part of snapshot.segments) {
+        if (part.end <= first.start) { before += part.text; continue }
+        if (part.start > first.start) return null
+        before += Array.from(part.text).slice(0, first.start - part.start).join('')
+        break
+      }
+      const prefix = compact(before)
+      const selected = compact(snapshot.selection.text)
+      if (!selected || !compact(snapshot.text).startsWith(prefix + selected)) return null
+      let offset = 0, count = 0, start = 0
+      for (const char of snapshot.text) {
+        if (!/\s/.test(char)) {
+          if (count === prefix.length) start = offset
+          count += char.length
+          if (count === prefix.length + selected.length) return [start, offset + char.length]
+        }
+        offset += char.length
+      }
+      return null
+    }
+
+    function DiscussionText({ t, snapshot, preview = false, typography }) {
+      const box = useRef(null)
+      const range = useMemo(() => passageRange(snapshot), [snapshot])
+      useLayoutEffect(() => {
+        const node = box.current
+        const mark = node.querySelector('mark')
+        if (!mark) return
+        const rect = mark.getBoundingClientRect()
+        node.scrollTop += rect.top - node.getBoundingClientRect().top - Math.max(14, (node.clientHeight - rect.height) / 2)
+      }, [snapshot.snapshotId])
+      const { text } = snapshot
+      const paragraphs = value => value.split(/(\n{2,})/).map((part, index) => index % 2
+        ? h('span', { className: 'bsb-gap', key: index, 'aria-hidden': true }, part) : part)
+      const content = range ? [paragraphs(text.slice(0, range[0])), h('mark', { key: 'focus' }, paragraphs(text.slice(...range))), paragraphs(text.slice(range[1]))] : paragraphs(text)
+      return h('div', { ref: box, className: preview ? 'bs-discussion-preview' : 'bsb-body', tabIndex: 0, 'aria-label': t('discussionPreview') },
+        !range && snapshot.selection?.text ? h('blockquote', { className: 'bsb-quote' }, snapshot.selection.text) : null,
+        h('article', { className: 'bsb-segment', 'data-snapshot-id': snapshot.snapshotId,
+          style: readingTypographyStyle(typography) }, content))
+    }
+
+    function DiscussionHeading({ snapshot, children }) {
+      const detail = [snapshot.author, snapshot.chapterTitle].filter(Boolean).join(' · ')
+      return h('header', { className: 'bsb-header' },
+        h('div', { className: 'bsb-source' },
+          h('h3', { className: 'bsb-title', title: snapshot.title }, snapshot.title),
+          h('div', { className: 'bsb-meta', title: detail },
+            detail && h('span', null, detail), snapshot.pageLabel && h('span', null, detail && ' · ', snapshot.pageLabel))), children)
+    }
+
+    function DiscussionType({ t, value, change, reset }) {
+      const slider = (key, min, max, step, display) => h('label', { className: 'bsb-control' }, t(key),
+        h('input', { type: 'range', min, max, step, value: value[key], 'aria-label': t(key),
+          onChange: event => change({ ...value, [key]: Number(event.target.value) }) }), h('span', null, display))
+      return h(React.Fragment, null,
+        h('label', { className: 'bsb-control' }, t('fontFamily'),
+          h('select', { value: value.fontFamily, onChange: event => change({ ...value, fontFamily: event.target.value }) },
+            h('option', { value: 'serif' }, t('fontDefaultSerif')), h('option', { value: 'sans' }, t('fontDefaultSans')),
+            h('option', { value: 'mono' }, t('fontDefaultMono')))),
+        slider('fontSize', 12, 30, 1, value.fontSize),
+        slider('lineHeight', 1.2, 2.5, 0.05, value.lineHeight.toFixed(2)),
+        h('button', { type: 'button', onClick: reset }, t('restoreTypography')))
+    }
+
+    function DiscussionPage({ t, saved, navigate, choose, library, loading, error }) {
+      const original = saved?.typography || { fontFamily: 'serif', fontSize: 17, lineHeight: 1.7 }
+      const [typography, setTypography] = useState(original)
+      const [panel, setPanel] = useState('')
+      const [notice, setNotice] = useState('')
+      const tools = useRef(null)
+      const trigger = useRef(null)
+      useLayoutEffect(() => {
+        if (panel) tools.current?.querySelector('.bsb-pop button, .bsb-pop select')?.focus({ preventScroll: true })
+      }, [panel])
+      const close = () => { setPanel(''); trigger.current?.focus() }
+      useEffect(() => {
+        if (!panel) return
+        const dismiss = event => { if (!tools.current?.contains(event.target)) setPanel('') }
+        document.addEventListener('pointerdown', dismiss, true)
+        document.addEventListener('focusin', dismiss, true)
+        return () => {
+          document.removeEventListener('pointerdown', dismiss, true)
+          document.removeEventListener('focusin', dismiss, true)
+        }
+      }, [panel])
+      useEffect(() => {
+        if (!notice) return
+        const timer = setTimeout(() => setNotice(''), 2200)
+        return () => clearTimeout(timer)
+      }, [notice])
+      const copy = async text => {
+        close()
+        try {
+          const clipboard = clientLib('clipboard') || await loadClientLib(transportBase(), 'clipboard')
+          setNotice(await clipboard.writeClipboard(text) ? 'sidebarCopied' : 'sidebarCopyFailed')
+        } catch { setNotice('sidebarCopyFailed') }
+      }
+      const tool = (key, icon) => h('button', { type: 'button', title: t(key), 'aria-label': t(key), 'aria-expanded': panel === key,
+        onClick: event => { trigger.current = event.currentTarget; setPanel(panel === key ? '' : key) } }, icon)
+      const heading = saved && h(DiscussionHeading, { snapshot: saved },
+        h('div', { className: 'bsb-tools', ref: tools, onKeyDown: event => {
+          if (panel && event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); close() }
+        } },
+        tool('readingSettings', 'Aa'), tool('sidebarMore', h(MoreIcon, { size: 19 })),
+        panel && h('div', { className: 'bsb-pop', role: 'group', 'aria-label': t(panel) },
+          panel === 'readingSettings'
+            ? h(DiscussionType, { t, value: typography, change: setTypography, reset: () => setTypography(original) })
+            : h(React.Fragment, null,
+                saved.selection?.text && h('button', { type: 'button', onClick: () => copy(saved.selection.text) }, t('sidebarCopySelection')),
+                h('button', { type: 'button', onClick: () => copy(saved.text) }, t('sidebarCopy')),
+                h('div', { className: 'bsb-info' },
+                  h('strong', null, saved.title), [saved.author, saved.chapterTitle, saved.pageLabel].filter(Boolean).join(' · '),
+                  h('div', null, t('sidebarCaptured'), ' · ', new Date(saved.capturedAt).toLocaleString()),
+                  saved.scope && h('div', null, t('discussionScope'), ' · ', scopeLabel(t, saved.scope)),
+                  h('div', null, t('sidebarFixed'), ' ', t('sidebarPartial')),
+                  saved.selection?.truncated && h('div', null, t('sidebarSelectionPartial')))))))
+      return h('section', { className: 'bsb-reader', 'aria-label': t('sidebarTitle') },
+        h('style', null, SIDEBAR_CSS),
+        heading,
+        saved ? h(DiscussionText, { t, snapshot: saved, typography })
+          : h('div', { className: 'bsb-body bsb-empty' },
+              h(BookIcon, { size: 32 }), h('strong', null, t('sidebarEmpty')),
+              h('p', null, t('sidebarGuidance')),
+              h('button', { type: 'button', onClick: () => navigate() }, t('sidebarShelf')),
+              !library ? h('button', { type: 'button', onClick: choose, disabled: loading }, t(loading ? 'sidebarLoading' : 'sidebarChoose'))
+                : h('div', { className: 'bsb-picker' }, !library.length && t('sidebarNoBooks'),
+                    library.map(book => h('button', { key: book.id, type: 'button', onClick: () => navigate(book.id) }, book.title || book.name)))),
+        (saved || error) && h('footer', { className: 'bsb-footer' },
+          h('span', { role: error ? 'alert' : 'status' }, error || t(notice || (saved.truncated ? 'sidebarTruncated'
+            : saved.coverage?.status === 'partial' ? 'discussionPartial' : 'sidebarSaved'))),
+          saved && h('button', { type: 'button', onClick: () => navigate(saved.bookId) }, h(BookIcon, { size: 15 }), t('sidebarResume'))))
+    }
+
     function DiscussionDialog({ t, discussion, workspaces, snapshot, captureError, onClose, preferredWorkspaceId, startError, initialCompleted }) {
       const dialogRef = useRef(null)
       const mountedRef = useRef(true)
@@ -5934,6 +6464,7 @@ sup,sub{line-height:0}
       const [ready, setReady] = useState(Boolean(discussion && discussion.bridge))
       const [error, setError] = useState(startError || '')
       const [completed, setCompleted] = useState(Boolean(initialCompleted))
+      const [scope, setScope] = useState(snapshot?.scope || PAGE_ONLY)
       const [, refresh] = useState(0)
       useEffect(() => {
         mountedRef.current = true
@@ -5962,7 +6493,7 @@ sup,sub{line-height:0}
         if (!ready || busy || completed || !hasText || (!pending && (!selectedWorkspace || captureError))) return
         setError('')
         try {
-          const outcome = await discussion.start(pending ? { retry: true } : { workspaceId, snapshot: captured })
+          const outcome = await discussion.start(pending ? { retry: true } : { workspaceId, snapshot: Object.freeze({ ...captured, scope: Object.freeze(scope) }) })
           if (!mountedRef.current) return
           if (outcome.opened) onClose()
           else setCompleted(true)
@@ -5972,28 +6503,32 @@ sup,sub{line-height:0}
       }
       const onKeyDown = event => {
         event.stopPropagation()
+        if (event.isComposing) return
         if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
         if (event.key !== 'Tab') return
-        const nodes = [...dialogRef.current.querySelectorAll('button:not(:disabled),select:not(:disabled),[tabindex="0"]')]
+        const nodes = [...dialogRef.current.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),[tabindex="0"]')]
         if (!nodes.length) { event.preventDefault(); dialogRef.current.focus(); return }
         const first = nodes[0], last = nodes[nodes.length - 1]
         if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) { event.preventDefault(); last.focus() }
         else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialogRef.current)) { event.preventDefault(); first.focus() }
       }
-      return h('div', { className: 'bs-discussion-backdrop', onMouseDown: event => { if (event.target === event.currentTarget) onClose() } },
+      return h(DiscussionBackdrop, { onClose },
         h('section', { ref: dialogRef, className: 'bs-discussion-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'bs-discussion-title', 'aria-describedby': 'bs-discussion-hint', tabIndex: -1, onKeyDown },
           h('h2', { id: 'bs-discussion-title' }, t(pending ? 'discussionResume' : 'discussPage')),
-          h('p', { id: 'bs-discussion-hint' }, t('discussionHint')),
-          captured ? h('div', { className: 'bs-discussion-summary' }, captured.title, ' · ', captured.chapterTitle, captured.pageLabel ? ` · ${captured.pageLabel}` : '') : null,
-          pending ? h('p', null, t('discussionPending'), ' ', selectedWorkspace?.path || pending.workspaceId) : null,
-          captured ? h('p', null, t(captured.truncated || captured.coverage?.status === 'partial' ? 'discussionPartial' : 'discussionCoverage')) : null,
-          hasText ? h('pre', { className: 'bs-discussion-preview', tabIndex: 0, 'aria-label': t('discussionPreview') }, captured.text) : h('p', { className: 'bs-discussion-error' }, t('discussionNoText')),
-          !pending && !completed ? h('label', { className: 'bs-discussion-workspace' }, t('discussionWorkspace'),
-            h('select', { value: workspaceId, onChange: event => setWorkspaceId(event.target.value), disabled: busy || !hasText, 'aria-label': t('discussionWorkspace') },
-              h('option', { value: '' }, t('discussionChooseWorkspace')),
-              choices.map(item => h('option', { key: item.workspaceId, value: item.workspaceId }, item.path || item.workspaceId))),
-            choices.length ? null : h('p', null, t('discussionNoWorkspaces')),
-          ) : null,
+          hasText ? h('div', { className: 'bs-discussion-summary' },
+            h(DiscussionHeading, { snapshot: captured }),
+            h(DiscussionText, { t, snapshot: captured, preview: true, typography: { ...captured.typography, fontSize: 16, lineHeight: 1.65 } }))
+            : !visibleError && h('p', { className: 'bs-discussion-error' }, t('discussionNoText')),
+          hasText && (captured.truncated || captured.coverage?.status === 'partial') && h('p', null, t(captured.truncated ? 'sidebarTruncated' : 'discussionPartial')),
+          pending ? h('p', { title: selectedWorkspace?.path }, t('discussionPending'), ' ', selectedWorkspace ? workspaceName(selectedWorkspace, choices) : pending.workspaceId) : null,
+          pending && captured?.scope && h('p', null, t('discussionScope'), ' · ', scopeLabel(t, captured.scope)),
+          !pending && !completed && hasText ? h(React.Fragment, null,
+            h('label', { className: 'bs-discussion-workspace' }, t('discussionWorkspace'),
+              h('select', { value: workspaceId, title: selectedWorkspace?.path, onChange: event => setWorkspaceId(event.target.value), disabled: busy, 'aria-label': t('discussionWorkspace') },
+                h('option', { value: '' }, t('discussionChooseWorkspace')),
+                choices.map(item => h('option', { key: item.workspaceId, value: item.workspaceId, title: item.path }, workspaceName(item, choices))))),
+            choices.length ? h(DiscussionScope, { t, value: scope, onChange: setScope, disabled: busy }) : h('p', null, t('discussionNoWorkspaces'))) : null,
+          h('p', { id: 'bs-discussion-hint' }, hasText && !completed ? t('discussionHint') : ''),
           visibleError ? h('p', { className: 'bs-discussion-error', role: 'alert' }, visibleError) : null,
           completed ? h('p', { role: 'status' }, t('discussionSaved')) : null,
           h('div', { className: 'bs-discussion-actions' },
@@ -7298,15 +7833,22 @@ sup,sub{line-height:0}
             pageLabel: pagination?.label || '',
           }
           const snapshotId = crypto.randomUUID()
+          const { fontFamily, fontSize, lineHeight } = settingsRef.current
+          const typography = Object.freeze({
+            fontFamily: ['sans', 'mono'].includes(fontFamily) ? fontFamily : 'serif',
+            fontSize: Math.min(30, Math.max(12, Math.round(fontSize || 19))),
+            lineHeight: Math.min(2.5, Math.max(1.2, lineHeight || 1.85)),
+          })
+          const scope = readDiscussionScope(discussionWorkspace)
           let captured = snapshotModule.captureReadingSnapshot(captureInput)
-          let snapshot = Object.freeze({ ...captured, snapshotId })
+          let snapshot = Object.freeze({ ...captured, snapshotId, typography, scope })
           const encoder = new TextEncoder()
           const maximum = 256 * 1024
           if (encoder.encode(JSON.stringify(snapshot)).length > maximum) {
             // Reserve room for our identity without editing exact text segments.
             // This bounded second capture is synchronous in the same click/layout.
             captured = snapshotModule.captureReadingSnapshot({ ...captureInput, maxCharacters: 4000 })
-            snapshot = Object.freeze({ ...captured, snapshotId })
+            snapshot = Object.freeze({ ...captured, snapshotId, typography, scope })
           }
           if (encoder.encode(JSON.stringify(snapshot)).length > maximum) throw new Error(t('discussionTooLarge'))
           const preferred = typeof discussionWorkspace === 'string' ? discussionWorkspace : ''
@@ -7316,7 +7858,7 @@ sup,sub{line-height:0}
             setDirectBusy(true)
             discussion.start({ workspaceId: preferred, snapshot }).then((outcome) => {
               setDirectBusy(false)
-              if (!outcome?.opened) setDiscussionState({ snapshot, captureError: '', completed: true })
+              if (!outcome?.opened) setDiscussionState({ snapshot, captureError: '', initialCompleted: true })
             }, (failure) => {
               setDirectBusy(false)
               setDiscussionState({ snapshot, captureError: '', startError: failure instanceof Error ? failure.message : String(failure) })
@@ -7804,7 +8346,7 @@ sup,sub{line-height:0}
                     })
                   : null,
                 ),
-                directBusy ? h('div', { className: 'bs-discussion-backdrop' },
+                directBusy ? h(DiscussionBackdrop, null,
                   h('section', { className: 'bs-discussion-dialog', role: 'status', 'aria-live': 'polite', 'aria-label': t('discussionCreating') },
                     h('p', null, t('discussionCreating'))) ) : null,
                 discussionState ? h(DiscussionDialog, { t, discussion, workspaces, preferredWorkspaceId: discussionWorkspace, ...discussionState, onClose: closeDiscussion }) : null,
@@ -8667,17 +9209,23 @@ sup,sub{line-height:0}
         ;(async () => {
           try {
             const capabilities = await requestJson(base, '/tts/capabilities')
-            const available = (capabilities.providers || []).filter((item) => item.available !== false)
-            const selected = available.find((item) => item.id === 'deepseek')
+            const available = (capabilities.providers || []).filter(item =>
+              item.available !== false && item.id !== 'local' && (item.id !== 'moss' || item.configured))
+            const offline = capabilities.settings?.provider === 'moss' && available.some(item => item.id === 'moss')
+            const initialProvider = offline ? 'moss' : 'deepseek'
+            const initialVoice = offline ? capabilities.settings.moss.voice : 'stella'
+            const selected = available.find(item => item.id === initialProvider)
             if (cancelled) return
             setProviders(available)
+            setProvider(initialProvider)
+            setVoice(initialVoice)
             if (selected && selected.configured === false) setError(t('audiobookNoKey'))
             const text = await extractBookText(base, book)
             if (cancelled) return
             if (text.trim() === '') throw new Error(t('audiobookNoText'))
             const payload = await requestJson(base, `/books/${book.id}/audio/plan`, {
               method: 'POST',
-              body: JSON.stringify({ text, voice: 'stella', speed: 1, provider: 'deepseek' }),
+              body: JSON.stringify({ text, voice: initialVoice, speed: 1, provider: initialProvider }),
             })
             if (cancelled) return
             setPlan(payload.plan)
@@ -8872,7 +9420,7 @@ sup,sub{line-height:0}
                         value: provider,
                         disabled: busy,
                         onChange: (event) => changeProvider(event.target.value),
-                      }, providerOptions.map((item) => h('option', { key: item.id, value: item.id }, item.label || item.id))),
+                      }, providerOptions.map(item => h('option', { key: item.id, value: item.id }, speechProviderLabel(t, item)))),
                     ),
                     h(
                       'label',
@@ -8884,7 +9432,7 @@ sup,sub{line-height:0}
                         value: voice,
                         disabled: busy,
                         onChange: (event) => { void replan(provider, event.target.value, speed) },
-                      }, voiceOptions.map((item) => h('option', { key: item.id, value: item.id }, item.label || item.id))),
+                      }, voiceOptions.map((item) => h('option', { key: item.id, value: item.id }, provider === 'moss' && item.id ? t('moss' + item.id) : item.label || item.id))),
                     ),
                     h(
                       'label',
@@ -8914,7 +9462,7 @@ sup,sub{line-height:0}
                     ...costItems,
                   ) : null,
                   h('p', { className: 'bs-audiobook-hint' }, t('audiobookHint')),
-                  estimate.priced ? null : h('p', { className: 'bs-audiobook-hint' }, t('audiobookUnpricedHint')),
+                  estimate.priced ? null : h('p', { className: 'bs-audiobook-hint' }, t(provider === 'moss' ? 'mossPrivate' : 'audiobookUnpricedHint')),
                 )
               : null,
             job !== null && (phase === 'running' || phase === 'done')
@@ -10883,7 +11431,8 @@ sup,sub{line-height:0}
     const LOCAL_START_COMMANDS = Object.freeze({
       'kokoro-fastapi': 'docker run --rm -p 8880:8880 ghcr.io/remsky/kokoro-fastapi-cpu:latest',
       'vllm-omni-qwen3': 'vllm serve Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice --deploy-config vllm_omni/deploy/qwen3_tts.yaml --omni --port 8091 --trust-remote-code',
-      'xinference-cosyvoice2': 'xinference-local --host 127.0.0.1 --port 9997\nxinference launch --model-name CosyVoice2-0.5B --model-type audio',
+      'vllm-omni-qwen3-base': 'vllm serve Qwen/Qwen3-TTS-12Hz-1.7B-Base --deploy-config vllm_omni/deploy/qwen3_tts.yaml --omni --port 8091 --trust-remote-code --allowed-local-media-path /path/to/voices',
+      'xinference-cosyvoice2': 'xinference-local --host 127.0.0.1 --port 9997\nxinference launch --model-name CosyVoice2-0.5B --model-uid cosyvoice2-0.5b --model-type audio',
     })
 
     // Page style: everything this page adds uses the bs-cfg- prefix; the shared
@@ -10938,6 +11487,7 @@ sup,sub{line-height:0}
     function LocalSpeechConfigPage(props) {
       const t = props.t
       const summaryView = props.view === 'summary'
+      const [offline, setOffline] = useState(null)
       const base = useMemo(() => transportBase(), [])
       const lib = useClientLib(base, 'tts-local-form')
       const localClient = useMemo(
@@ -10970,6 +11520,7 @@ sup,sub{line-height:0}
         localClient.load({ probe: true })
           .then((result) => {
             if (cancelled) return
+            setOffline(result.capabilities)
             setStored(result.form)
             setDraft(result.form)
             setCapabilities(localCapabilitiesOf(result.capabilities))
@@ -11056,6 +11607,12 @@ sup,sub{line-height:0}
             className: 'bs-cfg-summary',
             'data-kind': pending ? 'checking' : 'unreachable',
           }, pending ? t('localStatusChecking') : t('localStatusUnreachable'))
+        }
+        if (offline?.settings?.provider === 'moss') return h('span', {
+          className: 'bs-cfg-summary', 'data-kind': 'ready',
+        }, t('voiceMoss') + ' · ' + offline.settings.moss.voice)
+        if (!stored.baseUrl && offline?.providers?.some(p => p.id === 'moss' && p.available)) {
+          return h('span', { className: 'bs-cfg-summary' }, t('voiceMoss') + ' · ' + t('voiceAdvancedServer'))
         }
         const info = status === null ? lib.describeLocalStatus({ settings: stored }) : status
         const presetKey = lib.presetLabelKey(stored.preset) || 'localPresetCustom'
@@ -11167,8 +11724,14 @@ sup,sub{line-height:0}
         if (notice !== '') content.push(h('p', { key: 'notice', className: 'bs-cfg-notice', role: 'status' }, notice))
       }
       return h('div', { className: 'bs-cfg', 'aria-busy': saving || loading ? 'true' : 'false' },
-        h('style', { key: 'style' }, CONFIG_PAGE_CSS),
-        content,
+        h('style', { key: 'style' }, CONFIG_PAGE_CSS + MOSS_CSS),
+        offline?.providers?.some(p => p.id === 'moss' && p.available) && h(MossPanel, {
+          key: 'moss', base, t, standalone: true, provider: offline.providers.find(p => p.id === 'moss'),
+          initialVoice: offline.settings.moss?.voice,
+          onRefresh: async () => setOffline(await requestJson(base, '/tts/capabilities')),
+        }),
+        h('details', { className: 'bs-moss-advanced', open: Boolean(stored?.baseUrl) && offline?.settings?.provider !== 'moss' },
+          h('summary', null, t('voiceAdvancedServer')), h('div', null, content)),
       )
     }
 
@@ -11517,7 +12080,6 @@ sup,sub{line-height:0}
             catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)) }
           }
           const saved = snapshot?.version === 1 && typeof snapshot.text === 'string' ? snapshot : null
-          const title = saved?.title || t('sidebarTitle')
           const manualKey = saved && typeof props.sessionId === 'string' ? sidebarManualKey(props.sessionId, saved.snapshotId) : ''
           useEffect(() => {
             if (!manualKey || !visible) return
@@ -11540,26 +12102,7 @@ sup,sub{line-height:0}
               appearance: 'file', clipboardText: mention, offset: prefix.length, length: mention.length }
             try { props.inputActions.setDraft({ text, references: [reference] }); consume() } catch { /* Keep the seed for the dock fallback. */ }
           }, [saved?.snapshotId, props.sessionId, props.inputActions, currentDraft])
-          return h('section', { className: 'bsb-reader', 'aria-label': t('sidebarTitle') },
-            h('style', null, SIDEBAR_CSS),
-            h('header', { className: 'bsb-header' },
-              h('h2', { className: 'bsb-title' }, title),
-              saved ? h('div', { className: 'bsb-meta' }, [saved.author, saved.chapterTitle, saved.pageLabel].filter(Boolean).join(' · ')) : null,
-              saved ? h('div', { className: 'bsb-meta' }, t('sidebarCaptured') + ' · ' + new Date(saved.capturedAt).toLocaleString()) : null,
-              h('div', { className: 'bsb-actions' },
-                h('button', { type: 'button', className: 'bsb-button', onClick: () => navigate(saved?.bookId) }, t(saved ? 'sidebarResume' : 'sidebarShelf')),
-                !saved ? h('button', { type: 'button', className: 'bsb-button', onClick: choose, disabled: loading }, t(loading ? 'sidebarLoading' : 'sidebarChoose')) : null)),
-            h('div', { className: 'bsb-body' },
-              saved ? h('article', { className: 'bsb-segment', 'data-snapshot-id': saved.snapshotId }, saved.text)
-                : h('p', { className: 'bsb-message' }, t('sidebarEmpty')),
-              saved?.selection?.text ? h('details', { className: 'bsb-selection' },
-                h('summary', null, t('sidebarSelection')), h('p', null, saved.selection.text)) : null,
-              library ? h('div', { className: 'bsb-picker' },
-                h('p', { className: 'bsb-message' }, t(library.length ? 'sidebarGuidance' : 'sidebarNoBooks')),
-                library.map(book => h('button', { key: book.id, type: 'button', className: 'bsb-button', onClick: () => navigate(book.id) }, book.title || book.name))) : null),
-            h('footer', { className: 'bsb-footer', role: error ? 'alert' : 'status' }, error ||
-              (saved ? [t('sidebarFixed'), t(saved.truncated || saved.coverage?.status === 'partial' ? 'sidebarTruncated' : 'sidebarPartial')].join(' ')
-                : t('sidebarGuidance'))))
+          return h(DiscussionPage, { key: saved?.snapshotId || 'empty', t, saved, navigate, choose, library, loading, error })
         }
 
         function SidebarHeader(props) {
@@ -11682,7 +12225,7 @@ sup,sub{line-height:0}
         if (ctx.sidebarRightTabs && ctx.sidebarRight && ctx.uiConversation) ctx.effect(() => {
           const releaseType = ctx.sidebarRightTabs.register({
             id: SIDEBAR_TAB_ID, kind: BOOKS_TAB_KIND, title: () => t('sidebarTitle'),
-            guide: [{ id: SIDEBAR_TAB_ID, order: 35, title: () => t('sidebarTitle'), description: () => t('sidebarEmpty'), icon: BookIcon }],
+            guide: [{ id: SIDEBAR_TAB_ID, order: 35, title: () => t('sidebarTitle'), description: () => t('sidebarGuidance'), icon: BookIcon }],
           })
           const releaseBody = ctx.slots.inject('sidebar.right.pane.tab', () =>
             ctx.slots.register({ name: 'sidebar.right.pane.tab', key: SIDEBAR_TAB_ID }, SidebarStatic))

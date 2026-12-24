@@ -129,12 +129,24 @@ window.discussDirect=async()=>{
  return {createCalls,commandCalls,openCalls,openedKinds,openOptions,draftWrites,snapshot:sessions[openCalls[1]]?.snapshot};
 };
 window.discuss=async()=>{
+ document.body.style.setProperty('--dsw-alias-bg-layer-2','#ffeecc');
+ document.querySelector('.bs-reader').style.setProperty('--dsw-alias-bg-layer-2','#222222');
  const button=document.querySelector('button[title="discussPage"]');if(!button)throw Error('missing discuss');
  ReactDOM.flushSync(()=>button.click());
  await until(()=>document.querySelector('.bs-discussion-dialog'));
+ const dialog=document.querySelector('.bs-discussion-dialog');
+ if(getComputedStyle(dialog).backgroundColor!=='rgb(255, 238, 204)')throw Error('dialog inherited the pinned reader theme');
+ document.body.style.setProperty('--dsw-alias-bg-layer-2','#112233');
+ await until(()=>getComputedStyle(dialog).backgroundColor==='rgb(17, 34, 51)');
+ const preview=document.querySelector('.bs-discussion-preview mark')?.textContent;
  const select=document.querySelector('.bs-discussion-workspace select');if(!select)throw Error('missing workspace select');
  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'ws-1');
+ const workspaceLabel=select.options[1].textContent;
  select.dispatchEvent(new Event('change',{bubbles:true}));
+ ReactDOM.flushSync(()=>document.querySelector('.bs-discussion-scope button').click());
+ const options=[...document.querySelectorAll('.bs-discussion-scope input')];
+ if(options.length!==3||options.some(node=>node.checked))throw Error('scope defaults');
+ ReactDOM.flushSync(()=>options[1].click());
  await wait(80);
  const create=[...document.querySelectorAll('.bs-discussion-dialog button')].find(b=>b.textContent==='discussionCreate');
  if(!create)throw Error('missing create button');
@@ -143,7 +155,7 @@ window.discuss=async()=>{
  await until(()=>draftWrites.length>0);
  await until(()=>openedKinds.length>0);
  await until(()=>document.getElementById('sidebar').textContent.length>0);
- return {sessions,createCalls,commandCalls,openCalls,openedKinds,openOptions,draftWrites,snapshot:sessions[openCalls[0]]?.snapshot};
+ return {preview,workspaceLabel,sessions,createCalls,commandCalls,openCalls,openedKinds,openOptions,draftWrites,snapshot:sessions[openCalls[0]]?.snapshot};
 };
 Object.assign(window,{sessions,createCalls,commandCalls,openCalls,openedKinds,openOptions,draftWrites});
 window.diagnostics=()=>({createCalls,commandCalls,openCalls,openedKinds,openOptions,draftWrites,mounted:mounted.value,tabParams,errors,
@@ -221,6 +233,14 @@ try {
   }
   const visible = await evaluate(`(()=>{const d=document.querySelector('.bs-epub-frame').contentDocument;return d.body.innerText})()`)
   assert.match(visible, /The visible page begins here/)
+  await evaluate(`(()=>{
+    const doc=document.querySelector('.bs-epub-frame').contentDocument
+    const range=doc.createRange()
+    range.selectNodeContents(doc.querySelector('p'))
+    const sel=doc.getSelection()
+    sel.removeAllRanges()
+    sel.addRange(range)
+  })()`)
   let result
   try { result = await evaluate('window.discuss()') }
   catch (error) { console.log('DIAGNOSTICS', JSON.stringify(await evaluate('window.diagnostics()'), null, 2)); throw error }
@@ -235,6 +255,11 @@ try {
   assert.match(snapshot.text, /Second paragraph keeps its reading order/)
   assert.equal(snapshot.coordinateKind, 'rendered-dom-text')
   assert.equal(snapshot.bookId, book.id)
+  assert.equal(result.workspaceLabel, 'fixture-workspace')
+  assert.equal(result.preview, snapshot.selection.text)
+  assert.equal(await evaluate("document.querySelector('.bsb-segment mark').textContent"), result.preview)
+  assert.deepEqual(snapshot.scope, { wholeBook: false, knowledge: true, web: false })
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.bsb-segment')).fontSize"), snapshot.typography.fontSize + 'px')
   assert.equal(result.openCalls[0], result.createCalls[0].sessionId)
   const file = { path: `.dsh-bookshelf/${snapshot.snapshotId}.md`, mention: `@.dsh-bookshelf/${snapshot.snapshotId}.md`, label: 'Handoff · 1 / 1' }
   assert.equal(result.draftWrites.length, 1, 'the page file is placed in the new composer exactly once')
@@ -251,10 +276,55 @@ try {
   assert.equal(await evaluate(`document.getElementById('sidebar').textContent.includes(${JSON.stringify(snapshot.text)})`), true,
     'Books shows the same immutable text without re-reading the page')
   assert.equal(await evaluate(`document.getElementById('native-marker').textContent`), `native:${result.createCalls[0].sessionId}`)
+  const controls = await evaluate(`(async()=>{
+    const trigger=document.querySelector('.bsb-tools button')
+    trigger.click()
+    await until(()=>document.querySelector('.bsb-pop input'))
+    const slider=document.querySelector('.bsb-pop input')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(slider,'26')
+    slider.dispatchEvent(new Event('input',{bubbles:true}))
+    await until(()=>getComputedStyle(document.querySelector('.bsb-segment')).fontSize==='26px')
+    slider.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+    await until(()=>!document.querySelector('.bsb-pop'))
+    return {focus:document.activeElement===trigger,theme:!!document.querySelector('.bsb-reader .bs-theme-options')}
+  })()`)
+  assert.deepEqual(controls, { focus: true, theme: false })
+  const copy = await evaluate(`(async()=>{
+    let content=''
+    Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async value=>{content=value}}})
+    const more=document.querySelector('.bsb-tools button:last-child')
+    const copied=[]
+    for(const label of ['sidebarCopySelection','sidebarCopy']){
+      more.click()
+      await until(()=>document.querySelector('.bsb-pop'))
+      document.querySelector('#sidebar').style.width='265px'
+      const pop=document.querySelector('.bsb-pop')
+      if(pop.scrollWidth>pop.clientWidth)throw Error('narrow popup overflow')
+      ;[...pop.querySelectorAll('button')].find(b=>b.textContent===label).click()
+      await until(()=>!document.querySelector('.bsb-pop') && content!=='')
+      copied.push(content)
+      content=''
+    }
+    return copied
+  })()`)
+  assert.deepEqual(copy, [snapshot.selection.text, snapshot.text])
   // The header button is a shortcut back to a page the user opened themselves:
   // the automatic open after a capture stays invisible, the user's own open
   // reveals it, and closing the tab (which unmounts the body) hides it again.
   assert.deepEqual(result.openOptions, [{ params: { auto: true } }], 'the automatic open tags its navigation params')
+  const marked = await evaluate(`(()=>{
+    const id=${JSON.stringify(result.openCalls[0])}
+    const snapshot=window.sessions[id].snapshot
+    const text='😀 Repeat\\n\\n😀 Repeat'
+    const part={documentID:snapshot.documentID,start:0,end:18,text:'😀 Repeat  😀 Repeat'}
+    const selection={text:'Repeat',segments:[{...part,start:12,end:18,text:'Repeat'}]}
+    window.renderTabSnapshot(id,{...snapshot,snapshotId:'duplicate',text,segments:[part],selection})
+    const mark=document.querySelector('.bsb-segment mark')
+    const selectedLast=mark?.textContent==='Repeat' && mark.parentElement.lastElementChild===mark && mark.previousSibling?.textContent==='😀 '
+    window.renderTabSnapshot(id,snapshot)
+    return selectedLast
+  })()`)
+  assert.equal(marked, true, 'scalar offsets highlight the second occurrence even with emoji and folded spaces')
   const buttonVisible = `[...document.querySelectorAll('#root button')].some(b=>b.textContent==='sidebarOpen')`
   const manualMarkers = `(()=>{const keys=[];for(let i=0;i<localStorage.length;i++)keys.push(localStorage.key(i));return keys.filter(key=>key.startsWith('bookshelf.manual.'))})()`
   assert.equal(await evaluate(buttonVisible), false, 'an automatic open shows no header button')
@@ -304,6 +374,7 @@ try {
   assert.equal(direct.openCalls[1], direct.createCalls[1].sessionId)
   assert.ok(direct.draftWrites.length >= 2)
   assert.match(direct.draftWrites[1].text, /@\.dsh-bookshelf\//)
+  assert.deepEqual(direct.snapshot.scope, { wholeBook: false, knowledge: false, web: false }, 'one-off choices do not grant access on the next page')
   assert.equal(await evaluate(`document.querySelector('.bs-discussion-dialog') === null`), true, 'the workspace chooser was skipped')
   const directDraft = await evaluate(`(()=>{const raw=localStorage.getItem('dsh.conversation.${direct.openCalls[1]}');return raw?JSON.parse(raw):null})()`)
   assert.match(directDraft?.draft?.text || '', /@\.dsh-bookshelf\//, 'the direct flow persists its prompt draft')

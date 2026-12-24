@@ -9,6 +9,34 @@ import { publicBook, titleFromName } from './library.js'
 import { exactRoute } from './routes.js'
 import { cleanText } from './states.js'
 
+export async function pickDirectory(directoryPickerController) {
+  if (!directoryPickerController || typeof directoryPickerController.pick !== 'function') {
+    throw new HttpError(503, 'the native folder picker is unavailable')
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 5 * 60 * 1000)
+  let selected
+  try {
+    selected = await directoryPickerController.pick(controller.signal)
+  } catch {
+    throw new HttpError(503, 'the native folder picker is unavailable')
+  } finally {
+    clearTimeout(timer)
+  }
+  if (selected === null || selected === undefined || selected === '') {
+    return null
+  }
+  let directory
+  try {
+    directory = await fs.realpath(String(selected))
+    const info = await fs.stat(directory)
+    if (!info.isDirectory()) throw new Error('not a directory')
+  } catch {
+    throw new HttpError(400, 'the selected folder is not readable')
+  }
+  return directory
+}
+
 // Linking a book that stays in the user folder instead of being copied into
 // the shelf: folder picking, a short-lived selection token, and link import.
 
@@ -54,30 +82,10 @@ export function createLinkRoutes({ http, store, directoryPickerController, logge
   }
 
   async function pickLinkFolder(request, response) {
-    if (!directoryPickerController || typeof directoryPickerController.pick !== 'function') {
-      throw new HttpError(503, 'the native folder picker is unavailable')
-    }
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 5 * 60 * 1000)
-    let selected
-    try {
-      selected = await directoryPickerController.pick(controller.signal)
-    } catch {
-      throw new HttpError(503, 'the native folder picker is unavailable')
-    } finally {
-      clearTimeout(timer)
-    }
-    if (selected === null || selected === undefined || selected === '') {
+    const directory = await pickDirectory(directoryPickerController)
+    if (!directory) {
       sendJson(request, response, 200, { cancelled: true, files: [] })
       return
-    }
-    let directory
-    try {
-      directory = await fs.realpath(String(selected))
-      const info = await fs.stat(directory)
-      if (!info.isDirectory()) throw new Error('not a directory')
-    } catch {
-      throw new HttpError(400, 'the selected folder is not readable')
     }
     const files = await listLinkableFiles(directory)
     const library = await readLibrary()

@@ -114,7 +114,7 @@ test('macos provider synthesises through say and cleans up', async t => {
     run: async (command, args) => {
       commands.push({ command, args })
       if (args[0] === '-v' && args[1] === '?') {
-        return { stdout: 'Tingting (中文（中国大陆）)     zh_CN    # 你好！我叫婷婷。\nSamantha (English (US))  en_US  # Hello.\n' }
+        return { stdout: 'Tingting (中文（中国大陆）) zh_CN    # 你好！我叫婷婷。\nSamantha (English (US))  en_US  # Hello.\n' }
       }
       return { stdout: '' }
     },
@@ -365,9 +365,9 @@ test('local provider forwards ref_audio/ref_text for clone engines', async t => 
   })
   await service.updateSettings({
     local: {
-      preset: 'vllm-omni-qwen3',
+      preset: 'vllm-omni-qwen3-base',
       baseUrl: 'http://127.0.0.1:8091/v1',
-      model: 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
+      model: 'Qwen/Qwen3-TTS-12Hz-1.7B-Base',
       voice: 'vivian',
       format: 'mp3',
       refAudio: '/models/ref.wav',
@@ -376,14 +376,25 @@ test('local provider forwards ref_audio/ref_text for clone engines', async t => 
   })
   const result = await service.synthesize({ provider: 'local', text: '克隆。', speed: 0.9 })
   assert.deepEqual(body, {
-    model: 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
+    model: 'Qwen/Qwen3-TTS-12Hz-1.7B-Base',
     input: '克隆。',
-    voice: 'vivian',
+    task_type: 'Base',
     response_format: 'mp3',
     speed: 0.9,
-    ref_audio: '/models/ref.wav',
+    ref_audio: 'file:///models/ref.wav',
     ref_text: '参考文本',
   })
+  await service.updateSettings({ local: { refAudio: 'D:\\my clips\\a.wav', refText: '' } })
+  await service.synthesize({ provider: 'local', text: '再试一次。', language: 'zh-CN' })
+  assert.equal(body.ref_audio, 'file:///D:/my%20clips/a.wav')
+  assert.equal(body.x_vector_only_mode, true)
+  assert.equal(body.language, 'Chinese')
+  await service.updateSettings({ local: { preset: 'vllm-omni-qwen3', model: 'CustomVoice', voice: 'vivian', language: 'en' } })
+  await service.synthesize({ provider: 'local', text: 'Hello.', language: 'zh-CN' })
+  assert.equal(body.voice, 'vivian')
+  assert.equal(body.language, 'English')
+  assert.equal(body.ref_audio, undefined)
+  assert.equal(body.ref_text, undefined)
   assert.equal(result.ext, '.mp3')
   assert.equal(result.mime, 'audio/mpeg')
 })
@@ -743,7 +754,7 @@ test('every provider is listed with language metadata and availability', async t
     },
   })
   const capabilities = await service.capabilities()
-  assert.deepEqual(capabilities.providers.map(item => item.id), ['macos', 'windows', 'edge', 'deepseek', 'openai', 'local'])
+  assert.deepEqual(capabilities.providers.map(item => item.id), ['macos', 'windows', 'edge', 'deepseek', 'openai', 'local', 'moss'])
   assert.equal(capabilities.platform, 'darwin')
   assert.equal(capabilities.defaultProvider, 'macos')
   const macos = capabilities.providers.find(item => item.id === 'macos')
@@ -770,11 +781,22 @@ test('rejects unknown providers and oversized or empty text', async t => {
   await assert.rejects(() => service.synthesize({ provider: 'macos', text: 'x'.repeat(1001) }), error => error.status === 413)
 })
 
+test('only the unconfigured legacy API example is removed', () => {
+  const example = { baseUrl: '', model: 'FunAudioLLM/CosyVoice2-0.5B', voice: 'anna', format: 'mp3' }
+  const saved = sanitizeTtsSettings({ provider: 'edge', openai: example })
+  assert.equal(saved.provider, 'edge')
+  assert.deepEqual(saved.openai, { baseUrl: '', model: '', voice: '', format: 'mp3' })
+  for (const openai of [{ ...example, baseUrl: 'https://example.com/v1' }, { ...example, model: 'custom' }]) {
+    assert.deepEqual(sanitizeTtsSettings({ openai }).openai, openai)
+  }
+})
+
 test('settings sanitisation clamps every field', () => {
   assert.deepEqual(sanitizeTtsSettings(undefined), {
     provider: 'macos', voice: '', speed: 1, autoPageTurn: true, autoVoice: true,
+    moss: { voice: 'Lingyu' },
     deepseek: { voice: 'stella' },
-    openai: { baseUrl: '', model: 'FunAudioLLM/CosyVoice2-0.5B', voice: 'anna', format: 'mp3' },
+    openai: { baseUrl: '', model: '', voice: '', format: 'mp3' },
     edge: { voice: '', pitch: 0 },
     local: {
       preset: 'custom', baseUrl: '', model: '', voice: '', format: 'wav',
@@ -849,12 +871,64 @@ test('synthesised settings persist across a reload', async t => {
   await reopened.load()
   assert.deepEqual(reopened.getSettings(), {
     provider: 'openai', voice: 'nova', speed: 1.5, autoPageTurn: false, autoVoice: true,
+    moss: { voice: 'Lingyu' },
     deepseek: { voice: 'stella' },
-    openai: { baseUrl: '', model: 'FunAudioLLM/CosyVoice2-0.5B', voice: 'anna', format: 'mp3' },
+    openai: { baseUrl: '', model: '', voice: '', format: 'mp3' },
     edge: { voice: '', pitch: 0 },
     local: {
       preset: 'custom', baseUrl: '', model: '', voice: '', format: 'wav',
       refAudio: '', refText: '', language: '', timeoutMs: 60000, firstRequestTimeoutMs: 120000,
     },
   })
+})
+
+test('local probe rejects unrelated HTTP servers and forgets the previous engine', async t => {
+  let reply
+  const { service } = await withService(t, { platform: 'linux', fetchImpl: async () => reply })
+  const probe = async response => {
+    reply = response
+    return (await service.capabilities({ probe: true })).local
+  }
+  await service.updateSettings({ local: {
+    preset: 'kokoro-fastapi', baseUrl: 'http://localhost/v1', model: 'kokoro', voice: 'zf_xiaobei',
+  } })
+  for (const bad of [new Response('404', { status: 404 }), new Response('<html>login</html>'),
+    Response.json({ voices: ['ghost'] }, { status: 403 }), Response.json({ ok: true })]) {
+    assert.equal((await probe(bad)).reachable, false)
+  }
+  assert.equal((await probe(Response.json({ voices: ['zf_xiaobei'] }))).reachable, true)
+  reply = new Response('invalid voice', { status: 400 })
+  await assert.rejects(service.synthesize({ provider: 'local', text: '失败。' }))
+  const failed = await probe(Response.json({ voices: ['zf_xiaobei'] }))
+  assert.equal(failed.lastError.status, 422)
+  assert.match(failed.lastError.message, /HTTP 400/)
+  await service.updateSettings({ local: { preset: 'custom', model: 'voice-model' } })
+  const wrong = await probe(Response.json({ data: [{ id: 'other' }] }))
+  assert.equal(wrong.lastError, null)
+  assert.equal(wrong.reachable, false)
+  assert.equal((await probe(Response.json({ data: [{ id: 'voice-model' }] }))).reachable, true)
+})
+
+test('book language affects Kokoro synthesis and cache unless explicitly overridden', async t => {
+  const calls = []
+  const { service } = await withService(t, { platform: 'linux', fetchImpl: async (url, init) => {
+    calls.push(JSON.parse(init.body))
+    return new Response(Buffer.from('RIFFtest'), { headers: { 'content-type': 'audio/wav' } })
+  } })
+  await service.updateSettings({ local: {
+    preset: 'kokoro-fastapi', baseUrl: 'http://localhost/v1', model: 'kokoro', voice: 'zf_xiaobei',
+    refAudio: '/hidden.wav', refText: 'hidden',
+  } })
+  const say = language => service.synthesize({ provider: 'local', text: 'ABC', language })
+  await say('zh-CN')
+  await say('en-GB')
+  assert.equal((await say('en-GB')).cached, true)
+  await service.updateSettings({ local: { language: 'ja' } })
+  await say('zh-CN')
+  assert.equal((await say('en-GB')).cached, true)
+  assert.deepEqual(calls.map(body => body.lang_code), ['z', 'b', 'j'])
+  assert.ok(calls.every(body => !body.ref_audio && !body.ref_text))
+  const next = await service.updateSettings({ local: { preset: 'custom' } })
+  assert.equal(next.local.refAudio, '')
+  assert.equal(next.local.refText, '')
 })

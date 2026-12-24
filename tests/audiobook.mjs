@@ -2,7 +2,7 @@
 // so no test talks to DeepSeek or spends money.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -11,6 +11,7 @@ import {
   sanitizeAudiobookProvider,
 } from '../assets/lib/audiobook-pricing.mjs'
 import { mergeWavBuffers } from '../assets/lib/audiobook-audio.mjs'
+import { createTtsService } from '../tts.js'
 import { createAudiobookService } from '../audiobook.js'
 import { splitSentences } from '../assets/tts-sentences.mjs'
 
@@ -218,5 +219,30 @@ test('service reports provider failures without leaving a partial WAV', async ()
     assert.equal(state.status, 'failed')
     assert.match(state.error, /provider exploded/)
     assert.equal(await service.file('book-3'), null)
+  })
+})
+
+test('custom audiobook location is pinned per render and remains playable after reset and restart', async () => {
+  await withService(async root => {
+    const tts = createTtsService({ rootDir: root })
+    await tts.load()
+    await tts.setDirectory('audiobooks', root)
+    const target = tts.storage().audiobooks.path
+    const fixture = stubTts({ delayMs: 25 })
+    tts.synthesize = fixture.synthesize
+    const service = createAudiobookService({ rootDir: root, tts })
+    const plan = await service.plan('my-book', { text: '第一句。第二句。' })
+    await service.start('my-book', { planId: plan.id, title: '测试: A/B?*' })
+    await tts.setDirectory('audiobooks', '')
+    for (let i = 0; i < 100 && (await service.state('my-book')).status === 'running'; i++) {
+      await new Promise(resolve => setTimeout(resolve, 15))
+    }
+    const restored = createAudiobookService({ rootDir: root, tts })
+    const file = await restored.file('my-book')
+    assert.equal(file.path, join(target, '测试  A B [my-book].wav'))
+    await writeFile(join(target, 'personal.wav'), 'personal')
+    await restored.remove('my-book')
+    await assert.rejects(stat(file.path), { code: 'ENOENT' })
+    assert.equal(await readFile(join(target, 'personal.wav'), 'utf8'), 'personal')
   })
 })

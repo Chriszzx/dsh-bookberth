@@ -27,10 +27,12 @@ test('read-aloud routes expose capabilities, audio bytes and settings', async t 
   const owned = await realpath(temporary)
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = join(temporary, 'home')
+  let picked = null
   let route
   apply(
     {
       effect: fn => fn(),
+      directoryPickerController: { async pick() { return picked } },
       webServer: { register(value) { route = value; return () => {} } },
       logger: { info() {}, warn() {}, error() {} },
     },
@@ -66,8 +68,13 @@ test('read-aloud routes expose capabilities, audio bytes and settings', async t 
   // Capabilities describe every provider without leaking any secret.
   const capabilities = await json('/tts/capabilities')
   assert.equal(capabilities.status, 200)
-  assert.deepEqual(capabilities.payload.providers.map(provider => provider.id), ['macos', 'windows', 'edge', 'deepseek', 'openai', 'local'])
+  assert.deepEqual(capabilities.payload.providers.map(provider => provider.id), ['macos', 'windows', 'edge', 'deepseek', 'openai', 'local', 'moss'])
   const providerById = Object.fromEntries(capabilities.payload.providers.map(provider => [provider.id, provider]))
+  assert.equal(providerById.moss.configured, false)
+  assert.equal((await json('/tts/moss')).payload.phase, 'idle')
+  assert.equal((await send('POST', '/tts/moss', { action: 'install', source: 'https://example.com' })).status, 400)
+  assert.equal((await send('POST', '/tts/moss', { action: 'other' })).status, 400)
+  assert.equal((await send('PUT', '/tts/settings', { settings: { provider: 'moss' } })).status, 409)
   assert.equal(providerById.macos.configured, true)
   assert.equal(providerById.macos.available, true)
   assert.equal(providerById.windows.configured, false)
@@ -77,8 +84,9 @@ test('read-aloud routes expose capabilities, audio bytes and settings', async t 
   assert.equal(capabilities.payload.defaultProvider, 'macos')
   assert.deepEqual(capabilities.payload.settings, {
     provider: 'macos', voice: '', speed: 1, autoPageTurn: true, autoVoice: true,
+    moss: { voice: 'Lingyu' },
     deepseek: { voice: 'stella' },
-    openai: { baseUrl: '', model: 'FunAudioLLM/CosyVoice2-0.5B', voice: 'anna', format: 'mp3' },
+    openai: { baseUrl: '', model: '', voice: '', format: 'mp3' },
     edge: { voice: '', pitch: 0 },
     local: {
       preset: 'custom', baseUrl: '', model: '', voice: '', format: 'wav',
@@ -100,7 +108,7 @@ test('read-aloud routes expose capabilities, audio bytes and settings', async t 
   assert.equal(localCapabilities.format, 'wav')
   assert.equal(localCapabilities.voicesEndpoint, false)
   assert.deepEqual(localCapabilities.presets.map(preset => preset.id), [
-    'kokoro-fastapi', 'vllm-omni-qwen3', 'xinference-cosyvoice2', 'custom',
+    'kokoro-fastapi', 'vllm-omni-qwen3', 'vllm-omni-qwen3-base', 'xinference-cosyvoice2', 'custom',
   ])
   for (const preset of localCapabilities.presets) {
     assert.deepEqual(Object.keys(preset).sort(), [
@@ -145,6 +153,26 @@ test('read-aloud routes expose capabilities, audio bytes and settings', async t 
   assert.equal((await synthesize({ provider: 'macos', text: 'x'.repeat(1001) })).status, 413)
   assert.equal((await synthesize({ provider: 'ghost', text: 'x' })).status, 400)
   assert.equal((await send('POST', '/tts/synthesize', [])).status, 400)
+
+  const storage = (kind, action = 'choose') => send('POST', '/tts/storage', { kind, action })
+  assert.equal((await storage('invalid')).status, 400)
+  assert.deepEqual(await (await storage('cache')).json(), { cancelled: true })
+  picked = join(owned, '有声 书')
+  await mkdir(picked)
+  const changed = await (await storage('cache')).json()
+  assert.equal(changed.storage.cache.path, join(picked, 'BookBerth Cache'))
+  assert.equal(changed.storage.audiobooks.custom, false)
+  assert.equal(changed.cache.entries, 0)
+  const changedAudio = await (await synthesize({ provider: 'macos', text: 'Custom audio' })).json()
+  const dir = changed.storage.cache.path
+  assert.deepEqual(await readFile(join(dir, changedAudio.url.split('/').at(-1))), initialBytes)
+  await writeFile(join(dir, 'my recording.wav'), 'mine')
+  await fetch(origin + '/tts/cache', { method: 'DELETE' })
+  assert.equal(await readFile(join(dir, 'my recording.wav'), 'utf8'), 'mine')
+  assert.equal((await json('/tts/cache')).payload.entries, 0)
+  await mkdir(join(picked, 'BookBerth Audiobooks'))
+  assert.equal((await storage('audiobooks')).status, 400, 'do not adopt an unrelated existing directory')
+  assert.equal((await (await storage('cache', 'reset')).json()).storage.cache.custom, false)
 
   // Settings round-trip and persist to tts.json.
   const updated = await send('PUT', '/tts/settings', {
@@ -225,6 +253,7 @@ test('a configured local engine is probed, listed and synthesised through the Ho
       })
     }
     if (url.endsWith('/audio/speech')) {
+      calls.at(-1).speech = JSON.parse(init.body)
       return new Response(Buffer.from('RIFFlocal'), { status: 200, headers: { 'content-type': 'audio/wav' } })
     }
     return new Response('not found', { status: 404 })
@@ -285,10 +314,11 @@ test('a configured local engine is probed, listed and synthesised through the Ho
   const synth = await fetch(origin + '/tts/synthesize', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ provider: 'local', text: '本地一句话。', speed: 1 }),
+    body: JSON.stringify({ provider: 'local', text: '本地一句话。', language: 'zh-Hans', speed: 1 }),
   })
   assert.equal(synth.status, 200)
   const payload = await synth.json()
+  assert.equal(calls.find(call => call.speech)?.speech.lang_code, 'z')
   assert.equal(payload.mime, 'audio/wav')
   assert.match(payload.url, /^\/bookshelf\/api\/tts\/audio\/[0-9a-f]{64}\.wav$/)
   const audio = await fetch(base + payload.url)

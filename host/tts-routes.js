@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { replaceFile } from '../assets/atomic-file.mjs'
 
 import { API_PREFIX, HttpError } from './http.js'
+import { pickDirectory } from './link-routes.js'
 import { exactRoute, regexRoute } from './routes.js'
 import { cleanText } from './states.js'
 
@@ -69,7 +70,7 @@ export function createTtsSecrets({ rootDir, getService } = {}) {
 }
 
 /** Read-aloud HTTP surface: capabilities, voices, settings, audio, cache. */
-export function createTtsRoutes({ http, tts, secrets } = {}) {
+export function createTtsRoutes({ http, tts, secrets, directoryPickerController } = {}) {
   const { sendJson, readJsonBody, baseHeaders } = http
   const { resolveSecret, writeSecrets } = secrets
 
@@ -122,6 +123,7 @@ export function createTtsRoutes({ http, tts, secrets } = {}) {
     const result = await tts.synthesize({
       provider: cleanText(body.provider, '', 40),
       voice: cleanText(body.voice, '', 64),
+      language: cleanText(body.language, '', 32),
       speed: body.speed,
       text: typeof body.text === 'string' ? body.text : '',
       // Selection read-aloud asks for `cache: false`; only a literal false opts
@@ -152,11 +154,38 @@ export function createTtsRoutes({ http, tts, secrets } = {}) {
     else response.end(audio.audio)
   }
 
+  async function setStorage(request, response) {
+    const body = await readJsonBody(request, 1024)
+    if (!['audiobooks', 'cache'].includes(body?.kind) || !['choose', 'reset'].includes(body.action)) {
+      throw new HttpError(400, 'invalid audio storage request')
+    }
+    // Only a selection made on the Host can grant a new write location.
+    const parent = body.action === 'reset' ? '' : await pickDirectory(directoryPickerController)
+    if (parent === null) return sendJson(request, response, 200, { cancelled: true })
+    await tts.setDirectory(body.kind, parent)
+    sendJson(request, response, 200, { storage: tts.storage(), cache: await tts.cache.stats() })
+  }
+
+  async function offlineSpeech(request, response) {
+    await tts.ready()
+    if (request.method === 'POST') {
+      if (!/^application\/json\b/i.test(request.headers['content-type'] || '')) throw new HttpError(415, 'JSON required')
+      const body = await readJsonBody(request, 1024)
+      if (body?.action === 'install') tts.moss.start(body)
+      else if (body?.action === 'pause') await tts.moss.pause()
+      else if (body?.action === 'remove') await tts.moss.remove()
+      else throw new HttpError(400, 'Unknown offline speech action')
+    }
+    sendJson(request, response, 200, tts.moss.status())
+  }
+
   async function cacheStats(request, response) {
+    await tts.ready()
     sendJson(request, response, 200, await tts.cache.stats())
   }
 
   async function clearCache(request, response) {
+    await tts.ready()
     sendJson(request, response, 200, await tts.cache.clear())
   }
 
@@ -171,6 +200,8 @@ export function createTtsRoutes({ http, tts, secrets } = {}) {
       GET: (request, response, context) => sendAudio(request, response, context.params[1]),
       HEAD: (request, response, context) => sendAudio(request, response, context.params[1]),
     }),
+    exactRoute(`${API_PREFIX}/tts/moss`, { GET: offlineSpeech, POST: offlineSpeech }),
+    exactRoute(`${API_PREFIX}/tts/storage`, { POST: setStorage }),
     exactRoute(`${API_PREFIX}/tts/cache`, { GET: cacheStats, DELETE: clearCache }),
   ]
 }

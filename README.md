@@ -13,8 +13,8 @@ DeepSeek Harness Web GUI 的本地 PDF / EPUB 书架与阅读器，将阅读、�
 
 ## Overview / 概览
 
-- **Speech Synthesis & Audiobooks**: Live read-aloud with sentence highlighting and auto-pagination, plus background whole-book rendering with upfront DeepSeek cost estimates. Read aloud can also call a local OpenAI-compatible speech service that you run yourself.
-  **语音朗读与整书合成**：支持逐句高亮与自动翻页的实时朗读，以及带 DeepSeek 费用预估的后台整书音频生成；朗读也可接入你自己启动的本地 OpenAI 兼容语音服务。
+- **Speech Synthesis & Audiobooks**: Live read-aloud with sentence highlighting and auto-pagination, plus background whole-book rendering with upfront DeepSeek cost estimates. Download MOSS for offline reading or connect your own speech server.
+  **语音朗读与整书合成**：支持逐句高亮与自动翻页的实时朗读，以及带 DeepSeek 费用预估的后台整书音频生成；可一键下载 MOSS 离线朗读，也可接入已有语音服务。
 - **Page-Level AI Discussion**: Snapshot visible page text into any workspace to start a native DSH conversation with an `@file` reference.
   **页面级 AI 讨论**：将当前可见页面快照保存至工作区，并附带 `@file` 引用直接发起原生对话。
 - **Non-Destructive Library**: Import files, link local folders, or link macOS Apple Books libraries without altering original files.
@@ -37,12 +37,12 @@ See the [gallery](docs/GALLERY.md) for more screenshots.
 
 ## Install / 安装
 
-Requires DSH `>=0.2.0-rc.2 <0.4.0-0` and Node `^22.19.0 || >=24.0.0` on macOS or Windows. DSH 0.3.x runs client plugins on React 19 and admits HTTP routes before plugin handlers; 0.7.1 supports both the 0.2.x and 0.3.x lines, and DSH 0.3.x itself requires Node `>=24.22.3`.
+Requires DSH `>=0.2.0-rc.2 <0.4.0-0` and Node `^22.19.0 || >=24.0.0` on macOS or Windows. DSH 0.3.x runs client plugins on React 19 and admits HTTP routes before plugin handlers; 0.7.4 supports both the 0.2.x and 0.3.x lines, and DSH 0.3.x itself requires Node `>=24.22.3`.
 
-需要 DSH `>=0.2.0-rc.2 <0.4.0-0` 与 Node `^22.19.0 || >=24.0.0`，支持 macOS 与 Windows。DSH 0.3.x 的客户端插件运行在 React 19 上，并在插件处理器之前完成 HTTP 路由准入；0.7.1 同时支持 0.2.x 与 0.3.x 两条线，而 DSH 0.3.x 本身要求 Node `>=24.22.3`。
+需要 DSH `>=0.2.0-rc.2 <0.4.0-0` 与 Node `^22.19.0 || >=24.0.0`，支持 macOS 与 Windows。DSH 0.3.x 的客户端插件运行在 React 19 上，并在插件处理器之前完成 HTTP 路由准入；0.7.4 同时支持 0.2.x 与 0.3.x 两条线，而 DSH 0.3.x 本身要求 Node `>=24.22.3`。
 
 ```sh
-dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.3
+dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.4
 ```
 
 DSH installs the plugin directly from GitHub. Restart the profile to open Bookshelf in the sidebar. Append the release tag to install a specific version, such as the pinned version above.
@@ -53,9 +53,9 @@ Releases also provide a `.tgz` and SHA-256 checksum. Install a downloaded packag
 
 也可下载 Release 中的 `.tgz` 和 SHA-256 校验文件，使用 `dsh plugin --profile web add ./dsh-bookberth-X.Y.Z.tgz` 安装下载的包。[版本发布](https://github.com/Chriszzx/dsh-bookberth/releases) · [变更记录](CHANGELOG.md)
 
-Already on v0.7.1 or earlier? See [Upgrade from the old package](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.3/docs/MIGRATION.md) before installing. Do not install the bare npm name `dsh-bookshelf`: it names a different plugin.
+Already on v0.7.1 or earlier? See [Upgrade from the old package](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.4/docs/MIGRATION.md) before installing. Do not install the bare npm name `dsh-bookshelf`: it names a different plugin.
 
-已安装 v0.7.1 或更早版本？请先看[旧版本迁移说明](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.3/docs/MIGRATION.md)。不要用 npm 的裸包名 `dsh-bookshelf` 安装，那是另一个插件。
+已安装 v0.7.1 或更早版本？请先看[旧版本迁移说明](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.4/docs/MIGRATION.md)。不要用 npm 的裸包名 `dsh-bookshelf` 安装，那是另一个插件。
 
 ## Core Capabilities / 核心功能
 
@@ -103,13 +103,28 @@ From 0.6.6, EPUB reading progress and new bookmarks follow the passage across fo
 
 **整书语音合成。** 通过书籍「更多」菜单在后台将整书合成为单个音频文件（`WAV` 或 `MP3`）。确认前可预览字数、时长与体积，选择 DeepSeek 时还会显示预计费用。重复启动同一次已确认的估算会复用已有任务。
 
-**Local Speech Service.** Read aloud can call an OpenAI-compatible speech service on your own machine. Pick the Kokoro-FastAPI (`http://127.0.0.1:8880/v1`), vLLM-Omni · Qwen3-TTS (`http://127.0.0.1:8091/v1`) or Xinference · CosyVoice2 (`http://127.0.0.1:9997/v1`) preset — the addresses are examples, not fixed defaults — or choose a custom OpenAI-compatible endpoint and enter its base URL (ending in `/v1`), model and voice. Audio is cached and played as WAV or MP3, and an engine that streams raw PCM is wrapped into WAV automatically. Cloning engines also take a reference audio path on the machine that runs the engine plus the transcript of that audio. The form reports whether the service answers, refreshes the engine’s voice list, and sends one test sentence; configure it in Read-aloud settings or on the `ui-bookshelf` row’s Configure page in DSH Plugins. Engines are yours to start: the plugin never launches or manages engine processes. The first request after an engine starts may take 10–60 seconds to load weights, so it has its own longer timeout and a timed-out first request is not retried. The cache key covers the preset, model and reference audio, so changing them never replays old audio.
+**MOSS offline.** On macOS or Windows (x64 or ARM64), go to **Shelf settings → Read aloud → MOSS offline**. Choose ModelScope or Hugging Face, select a voice and click **Download and enable**. The download includes [MOSS-TTS-Nano](https://github.com/OpenMOSS/MOSS-TTS-Nano), the audio decoder and ONNX Runtime for CPU (about 815 MB total). The runtime comes from npmmirror for ModelScope or npm for Hugging Face. After verification and a successful test, the voice is ready for reading, selections and audiobooks. No Python, server or key required.
 
-**本地语音服务。** 朗读也可以调用你本机的 OpenAI 兼容语音服务。可选择 Kokoro-FastAPI（`http://127.0.0.1:8880/v1`）、vLLM-Omni · Qwen3-TTS（`http://127.0.0.1:8091/v1`）或 Xinference · CosyVoice2（`http://127.0.0.1:9997/v1`）预设——这些地址只是示例，不是固定默认值——也可以选择「自定义 OpenAI 兼容端点」，填写以 `/v1` 结尾的服务地址、模型与音色。音频按 WAV 或 MP3 缓存和播放，引擎若只输出裸 PCM 会自动补上 WAV 头。克隆类引擎还可填写参考音频路径（在引擎所在机器上）与参考文本。配置页会显示服务是否可达、可刷新引擎的音色列表，并可发送一句测试；可在书架「朗读」设置或 DSH Plugins 页 `ui-bookshelf` 行的 Configure 页配置。引擎需要自行启动：插件不会拉起或管理引擎进程。引擎启动后的首次请求可能要花 10–60 秒加载权重，因此有单独的更长超时，首次请求超时后不会自动重试。缓存按预设、模型与参考音频区分，更换后不会重放旧音频。
+**MOSS 离线朗读。** 在 macOS 或 Windows（x64、ARM64）打开「书架设置 → 朗读 → MOSS 离线朗读」，选择 ModelScope 或 Hugging Face 和音色，点「下载并启用」。约 815 MB，含模型、解码器和 CPU 运行库。选择 ModelScope 时从 npmmirror 获取运行库，选择 Hugging Face 时从 npm 获取。校验和试读成功后自动启用，可离线朗读选文、正文或生成整书音频，无需 Python、服务地址或密钥。
 
-**Page Discussion & Apple Books.** The folded-page discussion button captures visible text into your target workspace and opens a native DSH chat pre-filled with `@file`; the snapshot stays fixed in that conversation’s discussion page, and the “Open discussion page” shortcut appears in the conversation header only after you open the discussion page yourself. On macOS, `Apple Books` links local EPUB and PDF assets directly into the shelf.
+Pause before switching sources. Completed files are verified and reused. Removing MOSS clears its files under `tts-models/` and keeps existing audiobooks. Clearing the speech cache keeps MOSS installed.
 
-**页面讨论与 Apple Books。** 点击工具栏的折角书页图标即可「讨论此页」，将当前可见文本保存至目标工作区，并打开预填 `@file` 的原生对话；快照固定在该会话的「讨论页」中，只有你自己打开过讨论页后，对话右上角才会出现「打开讨论页」的快捷按钮。在 macOS 上可通过「Apple Books」直接将本地书库中的 EPUB 与 PDF 链接至书架。
+下载中可暂停换源，已通过校验的文件会复用。移除 MOSS 会清理 `tts-models/` 下的模型和运行库，保留已有有声书。清空朗读缓存不会移除模型。
+
+**Local Speech Service.** Read aloud can call an OpenAI-compatible speech service on your own machine. Pick the Kokoro-FastAPI (`http://127.0.0.1:8880/v1`), vLLM-Omni · Qwen3-TTS (`http://127.0.0.1:8091/v1`) or Xinference · CosyVoice2 (`http://127.0.0.1:9997/v1`) preset — the addresses are examples, not fixed defaults — or choose a custom OpenAI-compatible endpoint and enter its base URL (ending in `/v1`), model and voice. Audio is cached and played as WAV or MP3, and an engine that streams raw PCM is wrapped into WAV automatically. Kokoro defaults to the Mandarin voice `zf_xiaobei`. Use Qwen3 CustomVoice for preset speakers or Base for cloning. Base needs a reference URL or an absolute path on the server under `--allowed-local-media-path`. The transcript is optional. For Kokoro and Qwen3, leave language blank to follow the book. The form reports whether the service answers, refreshes the engine’s voice list, and sends one test sentence; configure it in Read-aloud settings or on the `ui-bookshelf` row’s Configure page in DSH Plugins. Engines are yours to start: the plugin never launches or manages engine processes. The first request after an engine starts may take 10–60 seconds to load weights, so it has its own longer timeout and a timed-out first request is not retried. The cache key covers the preset, language, model and reference audio, so changing them never replays old audio.
+
+**本地语音服务。** 朗读也可以调用你本机的 OpenAI 兼容语音服务。可选择 Kokoro-FastAPI（`http://127.0.0.1:8880/v1`）、vLLM-Omni · Qwen3-TTS（`http://127.0.0.1:8091/v1`）或 Xinference · CosyVoice2（`http://127.0.0.1:9997/v1`）预设——这些地址只是示例，不是固定默认值——也可以选择「自定义 OpenAI 兼容端点」，填写以 `/v1` 结尾的服务地址、模型与音色。音频按 WAV 或 MP3 缓存和播放，引擎若只输出裸 PCM 会自动补上 WAV 头。Kokoro 默认使用普通话音色 `zf_xiaobei`。Qwen3 的预设音色选 CustomVoice，克隆声音选 Base。Base 需填写参考音频网址或服务端绝对路径，本地文件须位于 `--allowed-local-media-path` 指定目录内，参考文本可选。Kokoro 和 Qwen3 的语言留空时跟随书籍。配置页会显示服务是否可达、可刷新引擎的音色列表，并可发送一句测试；可在书架「朗读」设置或 DSH Plugins 页 `ui-bookshelf` 行的 Configure 页配置。引擎需要自行启动：插件不会拉起或管理引擎进程。引擎启动后的首次请求可能要花 10–60 秒加载权重，因此有单独的更长超时，首次请求超时后不会自动重试。缓存按预设、语言、模型与参考音频区分，更换后不会重放旧音频。
+
+**Page discussion.** In an EPUB, select a passage or click “Discuss this page” directly. The visible text is saved in the chosen workspace and attached to a new DSH draft as an `@file` reference. You send the question yourself. The discussion page follows DSH’s appearance and keeps the text fixed as you turn pages. Use **Aa** to adjust the text and **…** to copy it or see the source. Opening this tab yourself adds a shortcut to the conversation header.
+
+The draft asks for an answer based on this page alone by default. You can also allow the full book, background knowledge or web search. These choices are instructions in the page file. With a preset workspace, the preview is skipped and you can set its scope under Shelf settings → General.
+
+**页面讨论。** 在 EPUB 中点击「讨论此页」，也可以先选中一段文字。可见原文会存入工作区，以 `@file` 引用放入新对话草稿，由你输入问题并发送。讨论页跟随 DSH 外观，保留发起时的原文和高亮选区。点 **Aa** 调整排版，点 **…** 复制原文或查看来源。手动打开过讨论页后，对话右上角会出现快捷入口。
+
+默认只依据本页回答。可按需勾选查阅全书、补充背景知识或联网查询，选择会写入页面文件作为回答指引。指定默认工作区后会跳过预览，可在「书架设置 → 通用」中调整该工作区的回答范围。
+
+**Apple Books.** On macOS, Apple Books links local EPUB and PDF files directly to the shelf.\
+在 macOS 上，可通过 Apple Books 将本地 EPUB 和 PDF 链接至书架。
 
 ## Data & Privacy / 数据与隐私
 
@@ -124,6 +139,10 @@ The shelf stores its data in `$DSH_HOME/bookshelf`. From 0.7.0, each book’s pr
 `library.json` contains the book index and `tags.json` contains the tags. Speech settings live in `tts.json`, and keys in `tts-secrets.json` (mode `0600`, write-only in the UI). You can also supply keys through `DEEPSEEK_API_KEY` or `BOOKSHELF_TTS_OPENAI_KEY`. `tts-cache/` holds up to 512 MB of sentence audio. Temporary audio in `tts-scratch/` expires after ten minutes.
 
 `library.json` 保存书籍目录，`tags.json` 保存标签。语音设置保存在 `tts.json`，密钥保存在 `tts-secrets.json`（权限 `0600`，界面仅支持写入）。也可通过 `DEEPSEEK_API_KEY` 或 `BOOKSHELF_TTS_OPENAI_KEY` 提供密钥。`tts-cache/` 最多缓存 512 MB 的逐句音频，`tts-scratch/` 中的临时音频在十分钟后过期。
+
+On macOS and Windows, use Shelf settings → Read Aloud to choose separate folders for whole-book audio and the sentence cache. The shelf creates `BookBerth Audiobooks` and `BookBerth Cache` inside the selected locations. Changes apply immediately to new jobs. Existing files stay in place. Keep the original drive connected to play older books. Clearing the cache only removes cached sentences from the current location.
+
+在 macOS 和 Windows 上，打开「书架设置 → 朗读」，分别为有声书和逐句缓存选择文件夹。书架会在所选位置创建 `BookBerth Audiobooks` 和 `BookBerth Cache` 子目录。更改立即生效，已有文件和正在生成的有声书保留在原位置。播放原有有声书时请连接对应磁盘。「清空缓存」只清理当前目录中的逐句缓存。
 
 Reading, annotations, Apple Books indexing, and system voices run completely offline. Cloud TTS providers receive text only when invoked. A local speech service stays on your machine: it receives the sentence being read and the reference audio path you configured, and the plugin never uploads your library. Deleting a book from the shelf never touches original source files.
 

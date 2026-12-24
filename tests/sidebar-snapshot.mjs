@@ -78,6 +78,40 @@ test('prepare writes the page file and a display-only projection without injecti
   assert.ok(content.indexOf('Ask the user these three questions') < content.indexOf('第一段😀'))
 })
 
+test('discussion files separate the selection and keep scope across retries', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'shelf-sidebar-scope-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const source = { async verify() {}, async sourceInfo() { return { originalPath: '/private/Fixture.epub' } } }
+  const scope = { wholeBook: false, knowledge: false, web: false }
+  const typography = { fontFamily: 'sans', fontSize: 18, lineHeight: 1.65 }
+  const selected = '第一段😀'
+  const value = snapshot({ scope, typography, selection: { text: selected, truncated: false,
+    segments: [{ documentID: 'OPS/chapter.xhtml', start: 10, end: 14, text: selected }] } })
+  const f = fixture({ cwd: root, source })
+  const result = await f.run(value)
+  assert.equal(result.kind, 'success')
+  assert.deepEqual(f.state.snapshot, value)
+  const path = join(root, result.value.file.path)
+  const content = await readFile(path, 'utf8')
+  assert.doesNotMatch(content, /three questions|private\/Fixture/)
+  assert.match(content, /不读取全书。/)
+  assert.match(content, /不联网。/)
+  assert.ok(content.includes('重点讨论的段落\n\n> 第一段😀\n\n## Visible page'))
+  assert.ok(content.endsWith(value.text + '\n'))
+  const expanded = { ...value, scope: { wholeBook: true, knowledge: true, web: true } }
+  assert.notEqual((await f.run(expanded)).kind, 'success')
+  assert.equal(await readFile(path, 'utf8'), content)
+  const other = fixture({ cwd: root, source })
+  const allowed = await other.run({ ...expanded, snapshotId: randomUUID() })
+  const allowedText = await readFile(join(root, allowed.value.file.path), 'utf8')
+  assert.match(allowedText, /可联网查询。/)
+  assert.match(allowedText, /可补充背景知识。/)
+  assert.match(allowedText, /Original book file: \/private\/Fixture.epub/)
+  assert.throws(() => parseSidebarSnapshot({ ...value, scope: { ...scope, web: 'true' } }))
+  assert.throws(() => parseSidebarSnapshot({ ...value, typography: { ...typography, fontSize: 500 } }))
+  assert.throws(() => parseSidebarSnapshot({ ...value, typography: { ...typography, fontFamily: 'unknown' } }))
+})
+
 test('prepare is idempotent after source deletion and rejects a different page', async t => {
   const root = await mkdtemp(join(tmpdir(), 'shelf-sidebar-retry-'))
   t.after(() => rm(root, { recursive: true, force: true }))

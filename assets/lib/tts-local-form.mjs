@@ -83,13 +83,14 @@ function createPreset(id, labelKey, baseUrl, model, voice, format, voicesEndpoin
 // Preset defaults must stay in step with the Host table that
 // GET /tts/capabilities exposes as local.presets; the ids are the contract.
 export const PRESETS = Object.freeze([
-  createPreset('kokoro-fastapi', 'localPresetKokoro', 'http://127.0.0.1:8880/v1', 'kokoro', 'af_heart', 'wav', true, false, false),
-  createPreset('vllm-omni-qwen3', 'localPresetQwen', 'http://127.0.0.1:8091/v1', 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice', 'vivian', 'wav', true, true, true),
-  createPreset('xinference-cosyvoice2', 'localPresetXinference', 'http://127.0.0.1:9997/v1', 'cosyvoice2-0.5b', '中文女', 'wav', true, true, false),
+  createPreset('kokoro-fastapi', 'localPresetKokoro', 'http://127.0.0.1:8880/v1', 'kokoro', 'zf_xiaobei', 'wav', true, false, false),
+  createPreset('vllm-omni-qwen3', 'localPresetQwen', 'http://127.0.0.1:8091/v1', 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice', 'vivian', 'wav', true, false, true),
+  createPreset('vllm-omni-qwen3-base', 'localPresetQwenBase', 'http://127.0.0.1:8091/v1', 'Qwen/Qwen3-TTS-12Hz-1.7B-Base', '', 'wav', false, true, true),
+  createPreset('xinference-cosyvoice2', 'localPresetXinference', 'http://127.0.0.1:9997/v1', 'cosyvoice2-0.5b', '中文女', 'wav', false, false, false),
   createPreset(CUSTOM_PRESET_ID, 'localPresetCustom', '', '', '', DEFAULT_FORMAT, false, true, false),
 ])
 
-const CUSTOM_PRESET = PRESETS[3]
+const CUSTOM_PRESET = PRESETS.at(-1)
 
 export const LOCAL_FORMATS = Object.freeze(['wav', 'mp3'])
 
@@ -133,6 +134,7 @@ export const LOCAL_STATUS_LABEL_KEYS = Object.freeze({
   unconfigured: 'localStatusUnconfigured',
   unreachable: 'localStatusUnreachable',
   unavailable: 'localStatusUnavailable',
+  failed: 'localStatusFailed',
   ready: 'localStatusReady',
 })
 
@@ -140,6 +142,7 @@ export const LOCAL_STATUS_HINT_KEYS = Object.freeze({
   unconfigured: 'localStatusHintUnconfigured',
   unreachable: 'localStatusHintUnreachable',
   unavailable: 'localStatusHintUnavailable',
+  failed: 'localStatusHintFailed',
   ready: 'localStatusHintReady',
 })
 
@@ -150,6 +153,7 @@ export const LOCAL_ERROR_KEYS = Object.freeze({
   baseUrlInvalid: 'localErrorBaseUrlInvalid',
   modelRequired: 'localErrorModelRequired',
   voiceRequired: 'localErrorVoiceRequired',
+  refAudioRequired: 'localErrorRefAudioRequired',
   tooLong: 'localErrorTooLong',
   unreachable: 'localErrorUnreachable',
   unconfigured: 'localErrorUnconfigured',
@@ -227,32 +231,37 @@ export function readLocalForm(source) {
   }
 }
 
-const PRESET_DEFAULT_FIELDS = Object.freeze(['baseUrl', 'model', 'voice', 'format'])
-
-// Applies a preset to a form: only fields the user left empty are filled, so a
-// typed address or voice is never overwritten (plan §2.3 rule 3). Returns the
-// next form, the accepted preset id ('' when unknown) and the filled field
-// names, which is what the "preset applied: …" line reports.
+// Models and speakers belong to an engine. Preserve a custom address and
+// format, and allow a partially typed custom setup to adopt a preset.
 export function applyPreset(form, presetId) {
   const current = readLocalForm(form)
   const preset = findPreset(presetId)
   if (preset === undefined) return { form: current, presetId: '', filled: [] }
   const next = { ...current, preset: preset.id }
   const filled = []
-  for (const field of PRESET_DEFAULT_FIELDS) {
-    const value = preset[field]
-    if (typeof value !== 'string' || value === '' || next[field] !== '') continue
-    next[field] = value
-    filled.push(field)
+  const switching = current.preset !== preset.id
+  if (switching) {
+    next.refAudio = ''
+    next.refText = ''
+  }
+  if (preset.id !== CUSTOM_PRESET_ID) {
+    const fromEngine = current.preset !== CUSTOM_PRESET_ID ||
+      PRESETS.some((item) => item.id !== CUSTOM_PRESET_ID && item.model === current.model)
+    for (const field of ['baseUrl', 'model', 'voice']) {
+      const replace = field === 'baseUrl'
+        ? PRESETS.some((item) => item.baseUrl === current.baseUrl)
+        : fromEngine
+      if (current[field] && !(switching && replace)) continue
+      if (next[field] === preset[field]) continue
+      next[field] = preset[field]
+      filled.push(field)
+    }
+    if (preset.id === 'vllm-omni-qwen3-base') next.voice = ''
   }
   return { form: next, presetId: preset.id, filled }
 }
 
-// Field-level validation of an edited draft. An address, a model and a voice
-// are required — the Host reports the same condition as "unconfigured". Values
-// are measured before readLocalForm() bounds them, so an over-long paste is
-// reported instead of silently truncated; timeouts are clamped by toLocalPatch
-// and never rejected. Returns `{ ok, errors }` where every error is a locale key.
+// Validate before bounding pasted values. Base requires audio instead of a speaker.
 export function validateLocalForm(source) {
   const local = localSegment(source)
   const errors = {}
@@ -265,7 +274,9 @@ export function validateLocalForm(source) {
   if (model === '') errors.model = LOCAL_ERROR_KEYS.modelRequired
   else if (model.length > LOCAL_TEXT_LIMITS.model) errors.model = LOCAL_ERROR_KEYS.tooLong
   const voice = rawText(local.voice)
-  if (voice === '') errors.voice = LOCAL_ERROR_KEYS.voiceRequired
+  if (local.preset === 'vllm-omni-qwen3-base') {
+    if (!rawText(local.refAudio)) errors.refAudio = LOCAL_ERROR_KEYS.refAudioRequired
+  } else if (voice === '') errors.voice = LOCAL_ERROR_KEYS.voiceRequired
   else if (voice.length > LOCAL_TEXT_LIMITS.voice) errors.voice = LOCAL_ERROR_KEYS.tooLong
   for (const field of ['refAudio', 'refText', 'language']) {
     if (rawText(local[field]).length > LOCAL_TEXT_LIMITS[field]) errors[field] = LOCAL_ERROR_KEYS.tooLong
@@ -286,7 +297,7 @@ export function toLocalPatch(form) {
     preset: local.preset,
     baseUrl: local.baseUrl,
     model: local.model,
-    voice: local.voice,
+    voice: preset.id === 'vllm-omni-qwen3-base' ? '' : local.voice,
     format: local.format,
     refAudio: clones ? local.refAudio : '',
     refText: clones ? local.refText : '',
@@ -297,7 +308,7 @@ export function toLocalPatch(form) {
 }
 
 // The status line for the local provider. Kinds: 'unconfigured' (required
-// fields missing), 'unreachable' (the probe failed or never ran), 'unavailable'
+// fields missing), 'failed' (synthesis error), 'unreachable', 'unavailable'
 // (never for local; only a Host marker can produce it) and 'ready'. Accepts
 // `{ capabilities, settings }`, and tolerates the local capabilities segment or
 // a whole capabilities object.
@@ -324,6 +335,7 @@ export function describeLocalStatus(input) {
   else if (missing.length > 0) kind = 'unconfigured'
   else if (configured === false) kind = 'unconfigured'
   else if (reachable === false) kind = 'unreachable'
+  else if (local.lastError) kind = 'failed'
   else if (reachable === true) kind = 'ready'
   // Nothing configured and nothing probed: the form is still empty.
   else if (settings === undefined && configured === undefined) kind = 'unconfigured'
@@ -361,7 +373,10 @@ export function describeLocalFailure(failure) {
 // Kokoro setup (plan §2.3 rule 4).
 export function visibleLocalFields(formOrPresetId) {
   const preset = resolvePreset(formOrPresetId)
-  const fields = ['baseUrl', 'model', 'voice', 'format', 'language']
+  const fields = ['baseUrl', 'model']
+  if (preset.id !== 'vllm-omni-qwen3-base') fields.push('voice')
+  fields.push('format')
+  if (preset.id !== 'xinference-cosyvoice2') fields.push('language')
   if (preset.supports.clone === true) fields.push('refAudio', 'refText')
   return fields
 }

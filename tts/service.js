@@ -5,6 +5,8 @@ import { join } from 'node:path'
 
 import { replaceFile } from '../assets/atomic-file.mjs'
 
+import { isAudioDirectory, prepareAudioDirectory } from './storage.js'
+import { createMossProvider } from './moss.js'
 import { createTtsCache } from './cache.js'
 import {
   EDGE_VOICES,
@@ -25,6 +27,7 @@ import {
   clampNumber,
   cleanText,
   findLocalPreset,
+  mossVoice,
   sanitizeTtsSettings,
 } from './settings.js'
 
@@ -47,10 +50,45 @@ export function createTtsService({
   resolveSecret = async () => '',
   websocket = null,
   logger = console,
+  mossOptions,
 } = {}) {
   if (typeof rootDir !== 'string' || rootDir === '') throw new TypeError('a root directory is required')
   const settingsPath = join(rootDir, 'tts.json')
-  const cache = createTtsCache({ rootDir })
+  let cache = createTtsCache({ rootDir })
+  let previousCache = null
+  let folders = {}
+
+  function storage() {
+    return {
+      cache: { path: cache.dir, custom: Boolean(folders.cache) },
+      audiobooks: { path: folders.audiobooks || join(rootDir, 'audiobooks'), custom: Boolean(folders.audiobooks) },
+    }
+  }
+
+  function applyFolders(value, keepQueued = false) {
+    const next = {}
+    for (const kind of ['cache', 'audiobooks']) {
+      if (isAudioDirectory(value?.[kind], kind)) next[kind] = value[kind]
+    }
+    if (next.cache !== folders.cache) {
+      // The player may already have queued URLs from the previous location.
+      previousCache = keepQueued ? cache : null
+      cache = createTtsCache({ rootDir, cacheDir: next.cache })
+    }
+    folders = next
+  }
+
+  async function setDirectory(kind, parent) {
+    if (!['cache', 'audiobooks'].includes(kind)) throw new TtsError(400, 'Unknown audio folder')
+    let path
+    try {
+      path = parent === '' ? '' : await prepareAudioDirectory(parent, kind)
+    } catch {
+      throw new TtsError(400, 'Cannot use this folder. Choose another writable location.')
+    }
+    await updateSettings({}, { kind, path })
+  }
+
   let settings = sanitizeTtsSettings(undefined)
   let pendingWrite = Promise.resolve()
   let readyPromise = Promise.resolve()
@@ -73,7 +111,14 @@ export function createTtsService({
 
   void cleanScratchOnce()
 
+  const moss = createMossProvider({
+    rootDir, platform, fetchImpl, logger, getSettings, ...mossOptions,
+    activate: voice => updateSettings(voice === null
+      ? { provider: defaultProviderFor(platform), voice: '' }
+      : { provider: 'moss', moss: { voice } }),
+  })
   const providers = new Map()
+  providers.set('moss', moss)
   providers.set('deepseek', createDeepseekProvider({ fetchImpl, resolveSecret }))
   providers.set('openai', createOpenaiProvider({ fetchImpl, getSettings: () => settings, resolveSecret }))
   providers.set('macos', createMacosProvider({ platform, spawn, rootDir, run: run ?? defaultRun(spawn) }))
@@ -86,12 +131,15 @@ export function createTtsService({
   // from this instead of waiting for a speech request to fail).
   const localStatus = { reachable: null, lastSuccessAt: null, lastError: null, probedAt: 0 }
   let localProbePending = null
+  let localGeneration = 0
 
   function invalidateLocalProbe() {
     localStatus.probedAt = 0
+    localProbePending = null
   }
 
   function recordLocalSuccess() {
+    localProbePending = null
     localStatus.reachable = true
     localStatus.lastSuccessAt = Date.now()
     localStatus.lastError = null
@@ -127,6 +175,7 @@ export function createTtsService({
       } catch {
         reachable = false
       }
+      if (localProbePending !== pending) return localStatus
       localStatus.reachable = reachable
       localStatus.probedAt = Date.now()
       return localStatus
@@ -143,31 +192,51 @@ export function createTtsService({
     try {
       const raw = await fs.readFile(settingsPath, 'utf8')
       const parsed = JSON.parse(raw)
+      applyFolders(parsed?.folders)
       settings = withPlatformProvider(sanitizeTtsSettings(parsed && parsed.settings ? parsed.settings : parsed))
     } catch (error) {
       if (error && error.code !== 'ENOENT') logger.warn?.(`bookshelf: could not read tts.json: ${error.message}`)
+      applyFolders({})
       settings = withPlatformProvider(sanitizeTtsSettings(undefined))
     }
     return settings
   }
 
-  function updateSettings(patch) {
+  function updateSettings(patch, folderChange) {
     const runWrite = async () => {
       await readyPromise
       const fields = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {}
       const next = { ...settings, ...fields }
-      for (const section of ['openai', 'deepseek', 'edge', 'local']) {
+      for (const section of ['openai', 'deepseek', 'edge', 'local', 'moss']) {
         const changes = fields[section]
         next[section] = changes && typeof changes === 'object' && !Array.isArray(changes)
           ? { ...settings[section], ...changes } : settings[section]
       }
+      if (next.local.preset !== settings.local.preset) {
+        // A partial API patch must never forward the previous engine's sample.
+        next.local.refAudio = fields.local.refAudio ?? ''
+        next.local.refText = fields.local.refText ?? ''
+      }
       const merged = sanitizeTtsSettings(next)
+      if (merged.provider === 'moss' && !await moss.configured()) {
+        throw new TtsError(409, '请先下载 MOSS 离线语音')
+      }
+      const paths = { ...folders }
+      if (folderChange) {
+        if (folderChange.path) paths[folderChange.kind] = folderChange.path
+        else delete paths[folderChange.kind]
+      }
       await fs.mkdir(rootDir, { recursive: true })
       const temporary = `${settingsPath}.${process.pid}.tmp`
-      await fs.writeFile(temporary, JSON.stringify({ version: 1, settings: merged }, null, 2))
+      await fs.writeFile(temporary, JSON.stringify({ version: 1, settings: merged, folders: paths }, null, 2))
       await replaceFile(temporary, settingsPath)
+      if (JSON.stringify(settings.local) !== JSON.stringify(merged.local)) {
+        localGeneration++
+        invalidateLocalProbe()
+        Object.assign(localStatus, { reachable: null, lastSuccessAt: null, lastError: null })
+      }
       settings = merged
-      invalidateLocalProbe()
+      applyFolders(paths, true)
       return merged
     }
     const pending = pendingWrite.then(runWrite, runWrite)
@@ -189,10 +258,10 @@ export function createTtsService({
     const hash = (...fields) => createHash('sha256').update(fields.join('\0')).digest('hex')
     if (providerId === 'local') {
       const local = config.local
-      const reference = local.refAudio || local.refText
+      const reference = findLocalPreset(local.preset).supports.clone && (local.refAudio || local.refText)
         ? createHash('sha256').update(`${local.refAudio}\0${local.refText}`).digest('hex').slice(0, 16) : ''
       // A pre-release local cache entry may contain misclassified audio or a web page.
-      return [hash(providerId, 'v2', local.baseUrl, local.format, local.preset, local.model, voice, reference, speed, text)]
+      return [hash(providerId, 'v2', local.baseUrl, local.format, local.preset, local.model, voice, reference, ...(local.language ? [local.language] : []), speed, text)]
     }
     if (providerId === 'openai') {
       const { baseUrl, format, model } = config.openai
@@ -214,15 +283,17 @@ export function createTtsService({
    * replaying old audio.
    */
   function effectiveVoice(providerId, requested) {
+    if (providerId === 'moss') return mossVoice(requested || settings.moss.voice)
     const clean = cleanText(requested, TTS_LIMITS.maxVoiceLength)
     if (clean !== '') return clean
+    if (providerId === 'openai') return settings.openai.voice
     if (providerId === 'local') {
       return cleanText(settings.local.voice, TTS_LIMITS.maxVoiceLength) || findLocalPreset(settings.local.preset).voice
     }
     return settings.voice || settings[providerId]?.voice || ''
   }
 
-  async function synthesize({ provider: providerId, voice, text, speed, cache: cacheEnabled } = {}) {
+  async function synthesize({ provider: providerId, voice, text, language, speed, cache: cacheEnabled } = {}) {
     if (providerId !== undefined && providerId !== '' && !TTS_PROVIDERS.includes(providerId)) {
       throw new TtsError(400, `unknown TTS provider: ${providerId}`)
     }
@@ -230,7 +301,10 @@ export function createTtsService({
     if (!providerAvailable(id)) {
       throw new TtsError(400, `${providers.get(id)?.label || id} 在当前系统上不可用`)
     }
-    const config = settings
+    const generation = localGeneration
+    const config = id === 'local' && !settings.local.language && language
+      ? { ...settings, local: { ...settings.local, language: cleanText(language, TTS_LIMITS.maxLanguageLength) } }
+      : settings
     const target = provider(id)
     if (typeof text !== 'string') throw new TtsError(400, 'text is required')
     const utterance = text.replace(/\s+/g, ' ').trim()
@@ -264,13 +338,13 @@ export function createTtsService({
     try {
       result = await target.synthesize({ text: utterance, voice: voiceId, speed: rate, config })
     } catch (error) {
-      if (id === 'local') recordLocalFailure(error)
+      if (id === 'local' && generation === localGeneration) recordLocalFailure(error)
       throw error
     }
     if (!result || !Buffer.isBuffer(result.audio) || result.audio.length === 0) {
       throw new TtsError(502, '语音服务没有返回音频')
     }
-    if (id === 'local') recordLocalSuccess()
+    if (id === 'local' && generation === localGeneration) recordLocalSuccess()
     const { audio, mime, ext } = result
     if (ext !== '.wav' && ext !== '.mp3') throw new TtsError(502, '语音服务返回了不支持的音频格式')
     if (useCache && audio.length <= TTS_LIMITS.maxCacheBytes) {
@@ -299,6 +373,7 @@ export function createTtsService({
   // Whether a provider can run here at all: the system-voice providers are
   // bound to their OS, the cloud ones and the placeholder are not.
   function providerAvailable(id) {
+    if (id === 'moss') return moss.supported
     const required = PLATFORM_PROVIDERS[id]
     return required === undefined || required === platform
   }
@@ -340,7 +415,7 @@ export function createTtsService({
         label: item.label,
         configured: await item.configured(),
         available: providerAvailable(id),
-        platforms: PLATFORM_PROVIDERS[id] === undefined ? ['*'] : [PLATFORM_PROVIDERS[id]],
+        platforms: id === 'moss' ? ['darwin', 'win32'] : PLATFORM_PROVIDERS[id] === undefined ? ['*'] : [PLATFORM_PROVIDERS[id]],
         voices,
         supports: { speed: true, autoVoice: id === 'macos' || id === 'windows' || id === 'edge' },
       })
@@ -350,6 +425,8 @@ export function createTtsService({
     return {
       providers: list,
       settings,
+      storage: storage(),
+      moss: moss.status(),
       cache: await cache.stats(),
       platform,
       defaultProvider: defaultProviderFor(platform),
@@ -387,7 +464,8 @@ export function createTtsService({
   async function readAudio(name) {
     if (typeof name !== 'string' || !AUDIO_NAME.test(name)) return null
     const mime = name.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg'
-    const cached = await cache.get(name)
+    await readyPromise
+    const cached = await cache.get(name) ?? await previousCache?.get(name) ?? null
     if (cached !== null) return { audio: cached, mime }
     const scratch = await cache.scratch.get(name)
     if (scratch !== null) return { audio: scratch, mime }
@@ -411,7 +489,12 @@ export function createTtsService({
     load() {
       // The startup cleanup runs once; awaiting it here keeps `ready()` honest for
       // callers that want the scratch directory settled before the first request.
-      readyPromise = Promise.all([readSettingsFile(), cleanScratchOnce()]).then(([value]) => value)
+      readyPromise = Promise.all([readSettingsFile(), cleanScratchOnce(), moss.load()]).then(async () => {
+        if (settings.provider === 'moss' && !await moss.configured()) {
+          settings = { ...settings, provider: defaultProviderFor(platform), voice: '' }
+        }
+        return settings
+      })
       return readyPromise
     },
     ready() {
@@ -422,8 +505,11 @@ export function createTtsService({
     capabilities,
     voices,
     localVoices,
+    moss,
     readAudio,
     synthesize,
-    cache,
+    storage,
+    setDirectory,
+    get cache() { return cache },
   }
 }

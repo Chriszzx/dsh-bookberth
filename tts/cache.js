@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { replaceFile } from '../assets/atomic-file.mjs'
 
+import { checkAudioDirectory } from './storage.js'
 import { TTS_LIMITS } from './settings.js'
 
 // Audio synthesized for a read-aloud selection is deliberately not cached: it is
@@ -20,9 +21,14 @@ const AUDIO_NAME = /^[0-9a-f]{64}\.(?:wav|mp3)$/
  * affects the bytes, so a hit needs no metadata lookup; eviction is by mtime
  * once the directory exceeds the configured size.
  */
-export function createTtsCache({ rootDir, limitBytes = TTS_LIMITS.maxCacheBytes, scratchTtlMs = SCRATCH_TTL_MS } = {}) {
+export function createTtsCache({ rootDir, cacheDir, limitBytes = TTS_LIMITS.maxCacheBytes, scratchTtlMs = SCRATCH_TTL_MS } = {}) {
   if (typeof rootDir !== 'string' || rootDir === '') throw new TypeError('a cache directory is required')
-  const dir = join(rootDir, 'tts-cache')
+  const dir = cacheDir || join(rootDir, 'tts-cache')
+  const managed = entry => entry.isFile() && AUDIO_NAME.test(entry.name)
+  async function list() {
+    if (cacheDir) await checkAudioDirectory(dir, 'cache')
+    return (await fs.readdir(dir, { withFileTypes: true })).filter(managed)
+  }
   const scratchDir = join(rootDir, 'tts-scratch')
   let totalBytes = 0
   let scanned = false
@@ -32,9 +38,7 @@ export function createTtsCache({ rootDir, limitBytes = TTS_LIMITS.maxCacheBytes,
     if (scanned) return
     totalBytes = 0
     try {
-      const entries = await fs.readdir(dir, { withFileTypes: true })
-      for (const entry of entries) {
-        if (!entry.isFile()) continue
+      for (const entry of await list()) {
         try {
           const info = await fs.stat(join(dir, entry.name))
           totalBytes += info.size
@@ -46,8 +50,9 @@ export function createTtsCache({ rootDir, limitBytes = TTS_LIMITS.maxCacheBytes,
     } catch (error) {
       // A missing directory is the normal first run; a file squatting on the
       // path means caching is unavailable, which must not break playback.
-      if (error && (error.code === 'ENOENT' || error.code === 'ENOTDIR' || error.code === 'EACCES')) {
-        scanned = true
+      if (cacheDir || ['ENOENT', 'ENOTDIR', 'EACCES'].includes(error?.code)) {
+        // A removable drive may be reconnected during this session.
+        scanned = !cacheDir
         return
       }
       throw error
@@ -64,13 +69,12 @@ export function createTtsCache({ rootDir, limitBytes = TTS_LIMITS.maxCacheBytes,
     if (totalBytes <= limitBytes) return
     let entries
     try {
-      entries = await fs.readdir(dir, { withFileTypes: true })
+      entries = await list()
     } catch {
       return
     }
     const files = []
     for (const entry of entries) {
-      if (!entry.isFile()) continue
       const path = join(dir, entry.name)
       try {
         const info = await fs.stat(path)
@@ -92,8 +96,11 @@ export function createTtsCache({ rootDir, limitBytes = TTS_LIMITS.maxCacheBytes,
   }
 
   async function get(name) {
+    if (!AUDIO_NAME.test(name)) return null
     await ensure()
     try {
+      if (cacheDir) await checkAudioDirectory(dir, 'cache')
+      if (!(await fs.lstat(join(dir, name))).isFile()) return null
       const buffer = await fs.readFile(join(dir, name))
       // Refresh recency so the LRU keeps what is being read now.
       const now = new Date()
@@ -105,18 +112,24 @@ export function createTtsCache({ rootDir, limitBytes = TTS_LIMITS.maxCacheBytes,
   }
 
   async function put(name, buffer) {
+    if (!AUDIO_NAME.test(name)) throw new TypeError('invalid cached audio name')
     await ensure()
-    await fs.mkdir(dir, { recursive: true })
+    if (cacheDir) await checkAudioDirectory(dir, 'cache')
+    else await fs.mkdir(dir, { recursive: true })
     const target = join(dir, name)
     let previous = 0
     try {
-      previous = (await fs.stat(target)).size
+      previous = (await fs.lstat(target)).size
     } catch {
       previous = 0
     }
     const temporary = `${target}.${randomUUID()}.part`
-    await fs.writeFile(temporary, buffer)
-    await replaceFile(temporary, target)
+    await fs.writeFile(temporary, buffer, { flag: 'wx', mode: 0o600 })
+    try {
+      await replaceFile(temporary, target)
+    } finally {
+      await fs.unlink(temporary).catch(() => undefined)
+    }
     totalBytes += buffer.length - previous
     await evict()
   }
@@ -125,18 +138,24 @@ export function createTtsCache({ rootDir, limitBytes = TTS_LIMITS.maxCacheBytes,
     await ensure()
     let entries = 0
     try {
-      const list = await fs.readdir(dir)
-      entries = list.length
+      entries = (await list()).length
     } catch {
-      entries = 0
+      if (cacheDir) scanned = false
+      return { entries: 0, bytes: 0, limitBytes }
     }
     return { entries, bytes: Math.max(0, totalBytes), limitBytes }
   }
 
   async function clear() {
-    await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined)
-    totalBytes = 0
-    scanned = true
+    await ensure()
+    try {
+      for (const entry of await list()) await fs.rm(join(dir, entry.name), { force: true })
+      if (!cacheDir) await fs.rmdir(dir).catch(() => undefined)
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    } finally {
+      scanned = false
+    }
     return { ok: true }
   }
 

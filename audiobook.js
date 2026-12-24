@@ -1,7 +1,7 @@
 // Whole-book audiobook rendering on the Host.
 //
 // The browser extracts the book text once and posts it here; the Host stores it
-// next to the book's audio, estimates duration/size (and DeepSeek billing when
+// with the render plan, estimates duration/size (and DeepSeek billing when
 // DeepSeek is chosen) and synthesises sentence by sentence into one file. Jobs
 // run in-process because the shelf is a local single-user app: a Map plus a
 // small state file is enough, and a crash simply leaves an idle plan that can be
@@ -23,6 +23,7 @@ import {
   sanitizeAudiobookProvider,
   sanitizeVoice,
 } from './assets/lib/audiobook-pricing.mjs'
+import { checkAudioDirectory } from './tts/storage.js'
 import { replaceFile } from './assets/atomic-file.mjs'
 import { splitSentences, normalizeSpeakText } from './assets/tts-sentences.mjs'
 
@@ -42,7 +43,13 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
   const bookDir = (id) => join(root, id)
   const sourcePath = (id) => join(bookDir(id), 'source.txt')
   const planPath = (id) => join(bookDir(id), 'plan.json')
-  const audioPath = (id, ext) => join(bookDir(id), `book${ext}`)
+  // Keep text and plans in the shelf. Only the final audio and its temporary
+  // file belong on the selected drive. The book id disambiguates equal titles.
+  function audioPath(id, ext, location) {
+    if (!location?.directory) return join(bookDir(id), `book${ext}`)
+    const title = Array.from(String(location.title || 'Book').replace(/[<>:"/\\|?*\u0000-\u001f]/gu, ' ').trim()).slice(0, 48).join('')
+    return join(location.directory, `${title} [${id}]${ext}`)
+  }
   const metaPath = (id) => join(bookDir(id), 'book.json')
   const hashSource = (text) => createHash('sha256').update(text).digest('hex')
 
@@ -111,6 +118,9 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
   // those playable instead of forgetting them after the format field appeared.
   async function resolveAudio(id) {
     const meta = await readJson(metaPath(id))
+    if (meta?.directory) {
+      try { await checkAudioDirectory(meta.directory, 'audiobooks') } catch { return null }
+    }
     let ext = meta && (meta.ext === '.wav' || meta.ext === '.mp3') ? meta.ext : null
     if (ext === null) {
       // Older renders wrote book.wav with a meta file that had no extension;
@@ -118,7 +128,7 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
       // never look missing between the audio rename and the meta write.
       for (const candidate of ['.wav', '.mp3']) {
         try {
-          await fs.stat(audioPath(id, candidate))
+          await fs.stat(audioPath(id, candidate, meta))
           ext = candidate
           break
         } catch (error) {
@@ -128,8 +138,9 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
       if (ext === null) return null
     }
     try {
-      const info = await fs.stat(audioPath(id, ext))
-      return { info, ext, meta }
+      const path = audioPath(id, ext, meta)
+      const info = await fs.lstat(path)
+      return info.isFile() ? { info, ext, meta, path } : null
     } catch (error) {
       if (error && error.code === 'ENOENT') return null
       throw error
@@ -185,7 +196,7 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
     }
   }
 
-  async function start(id, { planId } = {}) {
+  async function start(id, { planId, title } = {}) {
     if (!planId) throw new AudiobookError(409, '请先重新估算这本书再生成')
     if (removing.has(id)) throw new AudiobookError(409, '正在删除整书语音，请稍后重新估算')
     const pending = starting.get(id)
@@ -198,7 +209,7 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
       throw new AudiobookError(409, '这本书的整书语音正在生成')
     }
     // Reserve the start before another request can interleave with disk reads.
-    const result = beginRender(id, planId)
+    const result = beginRender(id, planId, title)
     starting.set(id, { planId, result })
     try {
       return await result
@@ -207,7 +218,8 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
     }
   }
 
-  async function beginRender(id, planId) {
+  async function beginRender(id, planId, title) {
+    await tts.ready?.()
     const [source, planValue, existing] = await Promise.all([
       readSource(id),
       readJson(planPath(id)),
@@ -220,6 +232,13 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
     const sentences = splitSentences(source)
     if (sentences.length === 0) throw new AudiobookError(400, '没有可朗读的文字')
     if (sentences.length > AUDIOBOOK_LIMITS.maxSentences) throw new AudiobookError(413, '整书语音句子过多')
+    const folder = tts.storage?.().audiobooks
+    const location = folder?.custom ? { directory: folder.path, title } : {}
+    if (location.directory) {
+      try { await checkAudioDirectory(location.directory, 'audiobooks') } catch {
+        throw new AudiobookError(400, '有声书目录不可用，请连接磁盘或更改保存位置。')
+      }
+    }
     const job = {
       status: 'running',
       done: 0,
@@ -236,21 +255,21 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
       cancelled: false,
     }
     jobs.set(id, job)
-    job.completion = render(id, sentences, job).catch((error) => {
+    job.completion = render(id, sentences, job, location, existing).catch((error) => {
       logger.warn?.(`bookshelf: audiobook render failed: ${error instanceof Error ? error.message : String(error)}`)
     })
     return jobState(id)
   }
 
-  async function render(id, sentences, job) {
-    const temporary = join(bookDir(id), 'book.tmp')
+  async function render(id, sentences, job, location, existing) {
+    const temporary = join(location.directory || bookDir(id), randomUUID() + '.tmp')
     let handle = null
     let ext = null
     let wavFormat = null
     let dataBytes = 0
     try {
       await fs.mkdir(bookDir(id), { recursive: true })
-      handle = await fs.open(temporary, 'w')
+      handle = await fs.open(temporary, 'wx', 0o600)
       for (let index = 0; index < sentences.length; index += 1) {
         if (job.cancelled) throw new AudiobookError(499, '已取消')
         const result = await tts.synthesize({
@@ -299,8 +318,9 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
       await handle.close()
       handle = null
       if (job.cancelled) throw new AudiobookError(499, '已取消')
-      await fs.rm(audioPath(id, ext === '.wav' ? '.mp3' : '.wav'), { force: true }).catch(() => undefined)
-      await replaceFile(temporary, audioPath(id, ext))
+      if (location.directory) await checkAudioDirectory(location.directory, 'audiobooks')
+      const target = audioPath(id, ext, location)
+      await replaceFile(temporary, target)
       const finishedAt = new Date().toISOString()
       const seconds = ext === '.wav' && wavFormat
         ? Math.round((dataBytes / (wavFormat.sampleRate * wavFormat.channels * (wavFormat.bitsPerSample / 8))) * 10) / 10
@@ -309,6 +329,7 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
       // audio through this file, so flipping the state first would open a window
       // where a finished render looks missing to a concurrent reader.
       await writeJson(metaPath(id), {
+        ...location,
         planId: job.plan.id,
         provider: job.provider,
         voice: job.voice,
@@ -321,6 +342,14 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
         format: ext.slice(1),
         finishedAt,
       })
+      // A case-only rename can alias the new target on macOS and Windows.
+      // Only retire the exact file that was present when this job started.
+      if (existing && existing.path !== target) {
+        const old = await fs.lstat(existing.path).catch(() => null)
+        if (old && old.dev === existing.info.dev && old.ino === existing.info.ino) {
+          await fs.unlink(existing.path).catch(() => undefined)
+        }
+      }
       job.finishedAt = finishedAt
       job.status = 'done'
     } catch (error) {
@@ -346,7 +375,7 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
     if (resolved === null) return null
     const { info, ext, meta } = resolved
     return {
-      path: audioPath(id, ext),
+      path: resolved.path,
       bytes: info.size,
       ext,
       mime: (meta && meta.mime) || (ext === '.wav' ? 'audio/wav' : 'audio/mpeg'),
@@ -364,6 +393,8 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
         job.status = 'cancelling'
       }
       await Promise.allSettled([job?.completion, starting.get(id)?.result, planning.get(id)])
+      const existing = await resolveAudio(id)
+      if (existing?.meta?.directory) await fs.rm(existing.path, { force: true })
       await fs.rm(bookDir(id), { recursive: true, force: true })
       jobs.delete(id)
     })

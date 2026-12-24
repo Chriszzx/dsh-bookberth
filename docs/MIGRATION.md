@@ -19,7 +19,7 @@ GitHub URL, or download the package and SHA-256 file from the GitHub release.
 Replace `web` with your profile name / 把 `web` 换成你的配置名：
 
 ```sh
-dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.3
+dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.4
 ```
 
 Do not rely on automatic updates across a package-name change. To roll back,
