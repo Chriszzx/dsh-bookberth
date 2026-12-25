@@ -226,9 +226,8 @@ try {
   // read-only example command for the stored preset.
   assert.equal(await evaluate(`(async()=>{
     await until(()=>document.querySelector('.bs-cfg .bs-tts-field'));
-    await until(()=>document.querySelector('.bs-cfg .bs-moss[data-phase="idle"]'));
-    check(!!document.querySelector('.bs-cfg .bs-moss-primary'),'one-click MOSS entry');
-    check(!!document.querySelector('.bs-cfg .bs-moss-advanced summary'),'manual server controls grouped');
+    check(!document.querySelector('.bs-cfg .bs-moss'),'no model installer');
+    check(field('ttsLocalPreset').getClientRects().length>0,'local server config is immediately visible');
     check(!!field('ttsLocalPreset'),'preset select');
     check(!!field('ttsLocalBaseUrl'),'endpoint field');
     check(!!field('ttsLocalModel'),'model field');

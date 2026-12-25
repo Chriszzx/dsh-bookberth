@@ -8,6 +8,7 @@ import { sourceRevision } from '../source-revision.js'
 import { FINISHED_PERCENT, isTagId, READING_STATUSES, readingStatusOf, TAG_LIMITS } from '../tags.js'
 
 import { API_PREFIX, COVER_TYPES, FORMAT_MIME, HttpError, MAX_COVER_BYTES, MAX_IMPORT_BYTES, MAX_STATE_BYTES, sendRangedFile } from './http.js'
+import { createReadingTime } from './reading-time.js'
 import { exactRoute, regexRoute } from './routes.js'
 import { cleanText, sanitizeAnnotations, sanitizeBookmarks, sanitizeProgress, sanitizeSettings } from './states.js'
 
@@ -91,6 +92,14 @@ export { sameShelfBook, publicBook, titleFromName }
 export function createLibraryHandlers({ http, store, audiobooks, logger } = {}) {
   const { sendJson, baseHeaders, readJsonBody, receiveBody } = http
   const { booksDir, coversDir, readLibrary, readState, updateLibrary, updateState, listSummaries, tagStore, readTagDefinitions } = store
+
+  const times = createReadingTime(store.rootDir, findBook)
+  async function timeSummaries() {
+    try { return await times.summaries() } catch (error) {
+      logger.warn(error)
+      return () => undefined
+    }
+  }
 
   function coverPath(record) {
     if (!record.cover || typeof record.cover.ext !== 'string' || !/^\.[a-z0-9]+$/.test(record.cover.ext)) return undefined
@@ -234,6 +243,7 @@ export function createLibraryHandlers({ http, store, audiobooks, logger } = {}) 
 
   async function listBooks(request, response) {
     const library = await readLibrary()
+    const readingTime = await timeSummaries()
     let summaries = { values: new Map(), unavailable: true }
     try { summaries = await listSummaries(library.books) } catch (error) { logger.warn(error) }
     const tags = await readTagDefinitions()
@@ -241,7 +251,7 @@ export function createLibraryHandlers({ http, store, audiobooks, logger } = {}) 
     const books = library.books
       .slice()
       .sort((left, right) => (Number(right.addedAt) || 0) - (Number(left.addedAt) || 0))
-      .map((book) => publicBookView(book, summaries.values.get(book.id), knownTagIds))
+      .map((book) => ({ ...publicBookView(book, summaries.values.get(book.id), knownTagIds), readingTime: readingTime(book.id) }))
     sendJson(request, response, 200, { books, tags, ...(summaries.unavailable ? { stateUnavailable: true } : {}) })
   }
 
@@ -330,7 +340,7 @@ export function createLibraryHandlers({ http, store, audiobooks, logger } = {}) 
     const state = await readState(id)
     const tagDefinitions = await readTagDefinitions()
     sendJson(request, response, 200, {
-      book: publicBookView(updated, state, new Set(tagDefinitions.map((tag) => tag.id))),
+      book: { ...publicBookView(updated, state, new Set(tagDefinitions.map((tag) => tag.id))), readingTime: (await timeSummaries())(id) },
     })
   }
 
@@ -361,6 +371,7 @@ export function createLibraryHandlers({ http, store, audiobooks, logger } = {}) 
     }
     await removeCover(record)
     await audiobooks.remove(id).catch((error) => logger.warn(error instanceof Error ? error : new Error(String(error))))
+    await times.update(id).catch(error => logger.warn(error))
     await updateState(id, null).catch(error => logger.warn(error))
     sendJson(request, response, 200, { ok: true })
   }
@@ -424,6 +435,13 @@ export function createLibraryHandlers({ http, store, audiobooks, logger } = {}) 
       GET: (request, response) => listBooks(request, response),
       POST: (request, response, context) => importBook(request, response, context.url),
     }),
+    regexRoute(new RegExp(`^${API_PREFIX}/books/([0-9a-f-]{36})/reading-time$`), {
+      POST: async (request, response, context) => {
+        const body = await readJsonBody(request, 4096)
+        const result = await times.update(context.params[1], body ?? null)
+        sendJson(request, response, 200, result)
+      },
+    }),
     regexRoute(new RegExp(`^${API_PREFIX}/books/([0-9a-f-]{36})/state$`), {
       GET: (request, response, context) => getBookState(request, response, context.params[1]),
       PATCH: (request, response, context) => putBookState(request, response, context.params[1]),
@@ -442,5 +460,5 @@ export function createLibraryHandlers({ http, store, audiobooks, logger } = {}) 
       DELETE: (request, response, context) => deleteBook(request, response, context.params[1]),
     }),
   ]
-  return { routes, findBook }
+  return { routes, findBook, dispose: times.dispose }
 }

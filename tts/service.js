@@ -6,7 +6,6 @@ import { join } from 'node:path'
 import { replaceFile } from '../assets/atomic-file.mjs'
 
 import { isAudioDirectory, prepareAudioDirectory } from './storage.js'
-import { createMossProvider } from './moss.js'
 import { createTtsCache } from './cache.js'
 import {
   EDGE_VOICES,
@@ -27,7 +26,6 @@ import {
   clampNumber,
   cleanText,
   findLocalPreset,
-  mossVoice,
   sanitizeTtsSettings,
 } from './settings.js'
 
@@ -50,7 +48,6 @@ export function createTtsService({
   resolveSecret = async () => '',
   websocket = null,
   logger = console,
-  mossOptions,
 } = {}) {
   if (typeof rootDir !== 'string' || rootDir === '') throw new TypeError('a root directory is required')
   const settingsPath = join(rootDir, 'tts.json')
@@ -111,14 +108,7 @@ export function createTtsService({
 
   void cleanScratchOnce()
 
-  const moss = createMossProvider({
-    rootDir, platform, fetchImpl, logger, getSettings, ...mossOptions,
-    activate: voice => updateSettings(voice === null
-      ? { provider: defaultProviderFor(platform), voice: '' }
-      : { provider: 'moss', moss: { voice } }),
-  })
   const providers = new Map()
-  providers.set('moss', moss)
   providers.set('deepseek', createDeepseekProvider({ fetchImpl, resolveSecret }))
   providers.set('openai', createOpenaiProvider({ fetchImpl, getSettings: () => settings, resolveSecret }))
   providers.set('macos', createMacosProvider({ platform, spawn, rootDir, run: run ?? defaultRun(spawn) }))
@@ -207,7 +197,7 @@ export function createTtsService({
       await readyPromise
       const fields = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {}
       const next = { ...settings, ...fields }
-      for (const section of ['openai', 'deepseek', 'edge', 'local', 'moss']) {
+      for (const section of ['openai', 'deepseek', 'edge', 'local']) {
         const changes = fields[section]
         next[section] = changes && typeof changes === 'object' && !Array.isArray(changes)
           ? { ...settings[section], ...changes } : settings[section]
@@ -218,9 +208,6 @@ export function createTtsService({
         next.local.refText = fields.local.refText ?? ''
       }
       const merged = sanitizeTtsSettings(next)
-      if (merged.provider === 'moss' && !await moss.configured()) {
-        throw new TtsError(409, '请先下载 MOSS 离线语音')
-      }
       const paths = { ...folders }
       if (folderChange) {
         if (folderChange.path) paths[folderChange.kind] = folderChange.path
@@ -283,7 +270,6 @@ export function createTtsService({
    * replaying old audio.
    */
   function effectiveVoice(providerId, requested) {
-    if (providerId === 'moss') return mossVoice(requested || settings.moss.voice)
     const clean = cleanText(requested, TTS_LIMITS.maxVoiceLength)
     if (clean !== '') return clean
     if (providerId === 'openai') return settings.openai.voice
@@ -371,9 +357,8 @@ export function createTtsService({
   const PLATFORM_PROVIDERS = { macos: 'darwin', windows: 'win32' }
 
   // Whether a provider can run here at all: the system-voice providers are
-  // bound to their OS, the cloud ones and the placeholder are not.
+  // bound to their OS, the online and custom providers are not.
   function providerAvailable(id) {
-    if (id === 'moss') return moss.supported
     const required = PLATFORM_PROVIDERS[id]
     return required === undefined || required === platform
   }
@@ -415,7 +400,7 @@ export function createTtsService({
         label: item.label,
         configured: await item.configured(),
         available: providerAvailable(id),
-        platforms: id === 'moss' ? ['darwin', 'win32'] : PLATFORM_PROVIDERS[id] === undefined ? ['*'] : [PLATFORM_PROVIDERS[id]],
+        platforms: PLATFORM_PROVIDERS[id] === undefined ? ['*'] : [PLATFORM_PROVIDERS[id]],
         voices,
         supports: { speed: true, autoVoice: id === 'macos' || id === 'windows' || id === 'edge' },
       })
@@ -426,7 +411,6 @@ export function createTtsService({
       providers: list,
       settings,
       storage: storage(),
-      moss: moss.status(),
       cache: await cache.stats(),
       platform,
       defaultProvider: defaultProviderFor(platform),
@@ -489,12 +473,7 @@ export function createTtsService({
     load() {
       // The startup cleanup runs once; awaiting it here keeps `ready()` honest for
       // callers that want the scratch directory settled before the first request.
-      readyPromise = Promise.all([readSettingsFile(), cleanScratchOnce(), moss.load()]).then(async () => {
-        if (settings.provider === 'moss' && !await moss.configured()) {
-          settings = { ...settings, provider: defaultProviderFor(platform), voice: '' }
-        }
-        return settings
-      })
+      readyPromise = Promise.all([readSettingsFile(), cleanScratchOnce()]).then(([loaded]) => loaded)
       return readyPromise
     },
     ready() {
@@ -505,7 +484,6 @@ export function createTtsService({
     capabilities,
     voices,
     localVoices,
-    moss,
     readAudio,
     synthesize,
     storage,

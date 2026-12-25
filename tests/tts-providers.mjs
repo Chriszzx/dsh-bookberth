@@ -3,7 +3,7 @@
 // break playback in the browser.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEEPSEEK_TTS_URL, TtsError, sanitizeTtsSettings } from '../tts.js'
@@ -129,7 +129,6 @@ test('macos provider synthesises through say and cleans up', async t => {
   assert.ok(commands.every(call => call.command === '/usr/bin/say'))
 
   // synthesize needs the file written by run; a second service does that.
-  const { writeFile } = await import('node:fs/promises')
   const { createTtsService } = await import('../tts.js')
   const writer = createTtsService({
     rootDir: join(root, 'writer'),
@@ -159,7 +158,6 @@ test('a missing macOS voice fails loudly instead of switching language', async t
     calls.push(args)
     if (args.includes('-v')) throw new Error('Voice not found')
     const out = args[args.indexOf('-o') + 1]
-    const { writeFile } = await import('node:fs/promises')
     await writeFile(out, Buffer.from('RIFFdefault'))
     return { stdout: '' }
   }
@@ -253,7 +251,6 @@ test('edge gec token rolls over on a five minute window', async () => {
 })
 
 test('windows system voices are listed and spoken through SAPI', async t => {
-  const { writeFile } = await import('node:fs/promises')
   const commands = []
   const { service } = await withService(t, {
     platform: 'win32',
@@ -285,7 +282,6 @@ test('windows system voices are listed and spoken through SAPI', async t => {
 })
 
 test('the Windows provider only runs on Windows and carries the SAPI rate', async t => {
-  const { writeFile } = await import('node:fs/promises')
   const scripts = []
   const { service } = await withService(t, {
     platform: 'win32',
@@ -312,7 +308,6 @@ test('the Windows provider only runs on Windows and carries the SAPI rate', asyn
 
 test('settings follow the platform when the saved provider is foreign', async t => {
   const { root } = await withService(t, { platform: 'darwin', run: async () => ({ stdout: '' }) })
-  const { writeFile } = await import('node:fs/promises')
   await writeFile(join(root, 'tts.json'), JSON.stringify({ settings: { provider: 'windows', voice: 'Microsoft Huihui Desktop' } }))
   const { createTtsService } = await import('../tts.js')
   const onWindows = createTtsService({ rootDir: root, platform: 'win32', run: async () => ({ stdout: '' }) })
@@ -754,7 +749,7 @@ test('every provider is listed with language metadata and availability', async t
     },
   })
   const capabilities = await service.capabilities()
-  assert.deepEqual(capabilities.providers.map(item => item.id), ['macos', 'windows', 'edge', 'deepseek', 'openai', 'local', 'moss'])
+  assert.deepEqual(capabilities.providers.map(item => item.id), ['macos', 'windows', 'edge', 'deepseek', 'openai', 'local'])
   assert.equal(capabilities.platform, 'darwin')
   assert.equal(capabilities.defaultProvider, 'macos')
   const macos = capabilities.providers.find(item => item.id === 'macos')
@@ -794,7 +789,6 @@ test('only the unconfigured legacy API example is removed', () => {
 test('settings sanitisation clamps every field', () => {
   assert.deepEqual(sanitizeTtsSettings(undefined), {
     provider: 'macos', voice: '', speed: 1, autoPageTurn: true, autoVoice: true,
-    moss: { voice: 'Lingyu' },
     deepseek: { voice: 'stella' },
     openai: { baseUrl: '', model: '', voice: '', format: 'mp3' },
     edge: { voice: '', pitch: 0 },
@@ -847,9 +841,32 @@ test('legacy local endpoint/device fields migrate and are never written back', (
   assert.equal(clamped.local.language, 'zh-CN')
 })
 
+for (const [platform, native] of [['darwin', 'macos'], ['win32', 'windows']]) {
+  test('retired offline settings migrate to system speech on ' + platform, async t => {
+    const { root, service } = await withService(t, { platform })
+    const file = join(root, 'tts.json')
+    await writeFile(file, JSON.stringify({ version: 1, settings: {
+      provider: 'moss', moss: { voice: 'Lingyu' }, voice: 'Lingyu', autoVoice: false,
+      speed: 1.25, autoPageTurn: false, edge: { voice: 'zh-CN-XiaoxiaoNeural' },
+    } }))
+    await service.load()
+    const settings = service.getSettings()
+    assert.equal(settings.provider, native)
+    assert.equal(settings.voice, '')
+    assert.equal(settings.autoVoice, true)
+    assert.equal(settings.autoPageTurn, false)
+    assert.equal(settings.speed, 1.25)
+    assert.equal(settings.edge.voice, 'zh-CN-XiaoxiaoNeural')
+    assert.equal('moss' in settings, false)
+    await service.updateSettings({ speed: 1.5 })
+    const saved = JSON.parse(await readFile(file, 'utf8')).settings
+    assert.equal(saved.provider, native)
+    assert.equal('moss' in saved, false)
+  })
+}
+
 test('a legacy local endpoint is migrated in the persisted settings', async t => {
   const { root, service } = await withService(t, { platform: 'darwin', run: async () => ({ stdout: '' }) })
-  const { writeFile } = await import('node:fs/promises')
   await writeFile(join(root, 'tts.json'), JSON.stringify({
     settings: { local: { endpoint: 'http://127.0.0.1:8000/v1', model: 'piper', voice: 'x', device: 'gpu' } },
   }))
@@ -871,7 +888,6 @@ test('synthesised settings persist across a reload', async t => {
   await reopened.load()
   assert.deepEqual(reopened.getSettings(), {
     provider: 'openai', voice: 'nova', speed: 1.5, autoPageTurn: false, autoVoice: true,
-    moss: { voice: 'Lingyu' },
     deepseek: { voice: 'stella' },
     openai: { baseUrl: '', model: '', voice: '', format: 'mp3' },
     edge: { voice: '', pitch: 0 },

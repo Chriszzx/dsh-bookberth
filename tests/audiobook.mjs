@@ -122,6 +122,25 @@ test('mergeWavBuffers rejects a format change', () => {
   assert.throws(() => mergeWavBuffers([makeWav(2), makeWav(2, { sampleRate: 16000 })]), /格式不一致/)
 })
 
+test('retired audiobook voices cannot trigger a cloud render and existing audio stays playable', async () => {
+  await withService(async root => {
+    const tts = stubTts()
+    const service = createAudiobookService({ rootDir: root, tts })
+    const text = '原始内容。'
+    await assert.rejects(service.plan('old', { provider: 'moss', text }), { status: 400 })
+    const plan = await service.plan('old', { provider: 'macos', text })
+    const dir = join(root, 'audiobooks', 'old')
+    await writeFile(join(dir, 'plan.json'), JSON.stringify({ ...plan, provider: 'moss' }))
+    await assert.rejects(service.start('old', { planId: plan.id }), { status: 409 })
+    assert.equal(tts.calls.length, 0)
+    const audio = makeWav(8, { sampleRate: 48000 })
+    await writeFile(join(dir, 'book.wav'), audio)
+    await writeFile(join(dir, 'book.json'), JSON.stringify({ provider: 'moss', ext: '.wav', planId: plan.id }))
+    assert.equal((await service.state('old')).status, 'done')
+    assert.deepEqual(await readFile((await service.file('old')).path), audio)
+  })
+})
+
 test('service plans, renders and serves one WAV without a real provider', async () => {
   await withService(async (root) => {
     const tts = stubTts({ samples: 3 })

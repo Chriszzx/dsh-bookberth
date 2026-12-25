@@ -259,17 +259,25 @@ try {
     const before=labels();
     const scroll=document.querySelector('.bs-pdf-scroll');
     const canvas=scroll.querySelector('canvas');
-    check(scroll.dataset.tint==='dark' && getComputedStyle(canvas).mixBlendMode==='screen','PDF inherits reader appearance');
+    check(!scroll.dataset.tint && getComputedStyle(canvas).filter==='none','PDF defaults to original colors');
+    await until(()=>canvas.style.opacity==='1')
+    const paper=scroll.querySelector('.bs-pdf-page')
+    check(paper.offsetWidth>paper.offsetHeight,'landscape page uses its actual aspect')
+    check(scroll.scrollWidth===scroll.clientWidth && scroll.scrollHeight===scroll.clientHeight,'single page fits without scrollbars')
+    const bounds=paper.getBoundingClientRect()
+    const area=scroll.getBoundingClientRect()
+    check(Math.abs((bounds.top+bounds.bottom-area.top-area.bottom)/2)<2,'single page centered vertically')
+
     click('readingSettings');
     document.querySelector('.bs-reader-settings input[type="checkbox"]').click();
-    await until(()=>!scroll.dataset.tint);
-    check(getComputedStyle(canvas).filter==='none','PDF original colors restored');
+    await until(()=>scroll.dataset.tint==='dark');
+    check(getComputedStyle(canvas).mixBlendMode==='screen','PDF opt-in tint follows reader appearance');
     document.querySelector('[data-choice="auto"]').click();
     await until(()=>document.querySelector('.bs-reader').dataset.bsTheme==='auto');
     click('dismiss');
     check(before===labels() && scroll.querySelector('canvas')===canvas,'PDF page unchanged');
   })()`)
-  const continuous = await evaluate(`(async()=>{const before=labels();click('pdfViewMode');const scroller=document.querySelector('.bs-pdf-scroll');check(!!scroller,'PDF switched to continuous mode');scroller.scrollTop=0;scroller.dispatchEvent(new Event('scroll'));await hold(600,()=>labels()===before,'PDF mode switch lost current page: '+before);await roundTrip();check(labels()===before,'PDF continuous page changed');check(document.querySelectorAll('.bs-pdf-page').length>1,'PDF view lost');return labels()})()`)
+  const continuous = await evaluate(`(async()=>{const before=labels();click('readingSettings');click('pdfContinuous');click('dismiss');const scroller=document.querySelector('.bs-pdf-scroll');check(!!scroller,'PDF switched to continuous mode');scroller.scrollTop=0;scroller.dispatchEvent(new Event('scroll'));await hold(600,()=>labels()===before,'PDF mode switch lost current page: '+before);await roundTrip();check(labels()===before,'PDF continuous page changed');check(document.querySelectorAll('.bs-pdf-page').length>1,'PDF view lost');return labels()})()`)
   console.log('PDF continuous', continuous)
   await evaluate(`(async()=>{
     click('back')
@@ -283,6 +291,33 @@ try {
     await hold(500,()=>labels()===chosen,'initial PDF restore overwrote an early page turn')
     await roundTrip()
     check(labels()===chosen,'the early page turn must survive reopening')
+    const scroll=document.querySelector('.bs-pdf-scroll')
+    check(!scroll.dataset.tint,'original colors are the default on other books')
+    const page=document.querySelector('[data-page-number="2"]')
+    const canvas=page.querySelector('canvas')
+    await until(()=>canvas.style.opacity==='1')
+    check(page.offsetWidth<=820,'automatic continuous width is capped')
+    await settle(250)
+    const center=()=> (scroll.getBoundingClientRect().top+scroll.clientHeight/2-page.getBoundingClientRect().top)/page.offsetHeight
+    const prior=center()
+    const oldWidth=canvas.width
+    click('zoomIn')
+    check(canvas.style.opacity==='1'&&canvas.width>0,'zoom leaves the previous image visible')
+    await until(()=>canvas.width!==oldWidth)
+    check(Math.abs(center()-prior)<0.01,'zoom preserves the normalized center')
+    const root=document.getElementById('root')
+    const original=root.style.width
+    root.style.width='526px'
+    await until(()=>page.offsetWidth<700)
+    await settle(150)
+    check(Math.abs(center()-prior)<0.01,'narrow layout preserves the reading position')
+    root.style.width=original
+    await until(()=>page.offsetWidth>700)
+    click('readingTime')
+    await until(()=>document.querySelector('.bs-time dd')?.textContent==='timeLessMinute')
+    check(document.querySelectorAll('.bs-time dd').length===4,'all time fields shown')
+    click('dismiss')
+
     click('back')
     await openBook('PDF')
     await until(()=>labels()==='pageOf(current=3,total=5)')
@@ -321,6 +356,7 @@ try {
   },{message:'the saved PDF page and EPUB scroll ratio are persisted'})
   const savedPdf = await (await fetch(`${origin}/bookshelf/api/books/${pdfId}/state`)).json()
   assert.equal(savedPdf.state.progress.page, 3)
+  assert.equal(savedPdf.state.settings.pdfColors, 'auto', 'PDF tint stored with book settings')
   const savedEpub = await (await fetch(`${origin}/bookshelf/api/books/${epubId}/state`)).json()
   assert.ok(savedEpub.state.progress.scrollRatio > 0)
   await evaluate(`(async()=>{

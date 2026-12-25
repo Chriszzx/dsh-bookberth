@@ -13,8 +13,8 @@ DeepSeek Harness Web GUI 的本地 PDF / EPUB 书架与阅读器，将阅读、�
 
 ## Overview / 概览
 
-- **Speech Synthesis & Audiobooks**: Live read-aloud with sentence highlighting and auto-pagination, plus background whole-book rendering with upfront DeepSeek cost estimates. Download MOSS for offline reading or connect your own speech server.
-  **语音朗读与整书合成**：支持逐句高亮与自动翻页的实时朗读，以及带 DeepSeek 费用预估的后台整书音频生成；可一键下载 MOSS 离线朗读，也可接入已有语音服务。
+- **Speech Synthesis & Audiobooks**: Live read-aloud with sentence highlighting and auto-pagination, plus background whole-book rendering with upfront DeepSeek cost estimates. Use a system voice, choose an online service or connect your own speech server.
+  **语音朗读与整书合成**：支持逐句高亮与自动翻页的实时朗读，以及带 DeepSeek 费用预估的后台整书音频生成；可选系统语音、在线服务或已有的本地语音服务。
 - **Page-Level AI Discussion**: Snapshot visible page text into any workspace to start a native DSH conversation with an `@file` reference.
   **页面级 AI 讨论**：将当前可见页面快照保存至工作区，并附带 `@file` 引用直接发起原生对话。
 - **Non-Destructive Library**: Import files, link local folders, or link macOS Apple Books libraries without altering original files.
@@ -37,12 +37,12 @@ See the [gallery](docs/GALLERY.md) for more screenshots.
 
 ## Install / 安装
 
-Requires DSH `>=0.2.0-rc.2 <0.4.0-0` and Node `^22.19.0 || >=24.0.0` on macOS or Windows. DSH 0.3.x runs client plugins on React 19 and admits HTTP routes before plugin handlers; 0.7.4 supports both the 0.2.x and 0.3.x lines, and DSH 0.3.x itself requires Node `>=24.22.3`.
+Requires DSH `>=0.2.0-rc.2 <0.4.0-0` and Node `^22.19.0 || >=24.0.0` on macOS or Windows. DSH 0.3.x runs client plugins on React 19 and admits HTTP routes before plugin handlers; 0.7.5 supports both the 0.2.x and 0.3.x lines, and DSH 0.3.x itself requires Node `>=24.22.3`.
 
-需要 DSH `>=0.2.0-rc.2 <0.4.0-0` 与 Node `^22.19.0 || >=24.0.0`，支持 macOS 与 Windows。DSH 0.3.x 的客户端插件运行在 React 19 上，并在插件处理器之前完成 HTTP 路由准入；0.7.4 同时支持 0.2.x 与 0.3.x 两条线，而 DSH 0.3.x 本身要求 Node `>=24.22.3`。
+需要 DSH `>=0.2.0-rc.2 <0.4.0-0` 与 Node `^22.19.0 || >=24.0.0`，支持 macOS 与 Windows。DSH 0.3.x 的客户端插件运行在 React 19 上，并在插件处理器之前完成 HTTP 路由准入；0.7.5 同时支持 0.2.x 与 0.3.x 两条线，而 DSH 0.3.x 本身要求 Node `>=24.22.3`。
 
 ```sh
-dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.4
+dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.5
 ```
 
 DSH installs the plugin directly from GitHub. Restart the profile to open Bookshelf in the sidebar. Append the release tag to install a specific version, such as the pinned version above.
@@ -53,15 +53,19 @@ Releases also provide a `.tgz` and SHA-256 checksum. Install a downloaded packag
 
 也可下载 Release 中的 `.tgz` 和 SHA-256 校验文件，使用 `dsh plugin --profile web add ./dsh-bookberth-X.Y.Z.tgz` 安装下载的包。[版本发布](https://github.com/Chriszzx/dsh-bookberth/releases) · [变更记录](CHANGELOG.md)
 
-Already on v0.7.1 or earlier? See [Upgrade from the old package](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.4/docs/MIGRATION.md) before installing. Do not install the bare npm name `dsh-bookshelf`: it names a different plugin.
+Already on v0.7.1 or earlier? See [Upgrade from the old package](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.5/docs/MIGRATION.md) before installing. Do not install the bare npm name `dsh-bookshelf`: it names a different plugin.
 
-已安装 v0.7.1 或更早版本？请先看[旧版本迁移说明](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.4/docs/MIGRATION.md)。不要用 npm 的裸包名 `dsh-bookshelf` 安装，那是另一个插件。
+已安装 v0.7.1 或更早版本？请先看[旧版本迁移说明](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.5/docs/MIGRATION.md)。不要用 npm 的裸包名 `dsh-bookshelf` 安装，那是另一个插件。
 
 ## Core Capabilities / 核心功能
 
-**Appearance.** Open **Shelf settings → Appearance** to preview and choose separate themes for the shelf and reader. Both follow DSH by default. Choose White, Parchment, Sage, Graphite or Midnight to keep a fixed palette. The reading theme applies to every book on this device. You can also change it in Reading settings while a book is open. For color illustrations and scans, select **Keep original PDF colors** in the PDF reader. These preferences are stored in local storage.
+**Appearance.** Open **Shelf settings → Appearance** to preview and choose separate themes for the shelf and reader. Both follow DSH by default. Choose White, Parchment, Sage, Graphite or Midnight to keep a fixed palette. The reading theme applies to every book on this device. You can also change it in Reading settings while a book is open. Theme preferences are stored on this device. PDFs keep original colors by default. The PDF reader remembers color, layout and zoom choices separately for each book.
 
-**外观。** 在「书架设置 → 外观」中分别预览和选择书架主题、阅读主题。两者默认跟随 DSH，也可固定为纯白、暖纸、青瓷、石墨或午夜。阅读主题适用于本机所有书籍，打开书后也可以在「阅读设置」中切换。查看彩色插图或扫描件时，可在 PDF 阅读设置中勾选「保留 PDF 原色」。这些偏好保存在当前客户端的本地存储中。
+**外观。** 在「书架设置 → 外观」中分别预览和选择书架主题、阅读主题。两者默认跟随 DSH，也可固定为纯白、暖纸、青瓷、石墨或午夜。阅读主题适用于本机所有书籍，打开书后也可以在「阅读设置」中切换。主题偏好保存在当前客户端。PDF 默认保留原色，可在阅读设置中按书调整配色、翻页方式与缩放。
+
+**Reading time** starts when a book opens successfully. Leaving a book open, including while minimized, counts toward its total. Switching to another DSH panel or returning to the shelf stops the session. Select the progress percentage to see your current session, the last 14 days, total time and previous visit. The shelf has a reading time sort and a per-book menu entry.
+
+**阅读时长**从成功打开书籍开始累计，挂机、最小化也计时。切换到其他 DSH 面板或返回书架时结束本次计时。点书内底部的进度百分比，查看本次、最近两周、累计时长和上次阅读时间。书架支持按时长排序，也可从单本书的更多菜单查看记录。
 
 **Shelf & Organization.** Import via file picker, drag-and-drop, or folder links. Manage titles with search, sorting, custom tags, and reading statuses (`Unread`, `Reading`, `Finished`), in either cover or list view. Each entry shows the title, author and status, with a percentage while reading. Both views use the filename for a missing title and “Unnamed author” for a missing author.
 
@@ -102,14 +106,6 @@ From 0.6.6, EPUB reading progress and new bookmarks follow the passage across fo
 **Whole-Book Audio.** Render an entire book into a single audio file (`WAV` or `MP3`) in the background via the book's `More` menu. Review the character count, duration and file size before confirming. DeepSeek also shows estimated cost. Repeating the same confirmed request reuses the existing task.
 
 **整书语音合成。** 通过书籍「更多」菜单在后台将整书合成为单个音频文件（`WAV` 或 `MP3`）。确认前可预览字数、时长与体积，选择 DeepSeek 时还会显示预计费用。重复启动同一次已确认的估算会复用已有任务。
-
-**MOSS offline.** On macOS or Windows (x64 or ARM64), go to **Shelf settings → Read aloud → MOSS offline**. Choose ModelScope or Hugging Face, select a voice and click **Download and enable**. The download includes [MOSS-TTS-Nano](https://github.com/OpenMOSS/MOSS-TTS-Nano), the audio decoder and ONNX Runtime for CPU (about 815 MB total). The runtime comes from npmmirror for ModelScope or npm for Hugging Face. After verification and a successful test, the voice is ready for reading, selections and audiobooks. No Python, server or key required.
-
-**MOSS 离线朗读。** 在 macOS 或 Windows（x64、ARM64）打开「书架设置 → 朗读 → MOSS 离线朗读」，选择 ModelScope 或 Hugging Face 和音色，点「下载并启用」。约 815 MB，含模型、解码器和 CPU 运行库。选择 ModelScope 时从 npmmirror 获取运行库，选择 Hugging Face 时从 npm 获取。校验和试读成功后自动启用，可离线朗读选文、正文或生成整书音频，无需 Python、服务地址或密钥。
-
-Pause before switching sources. Completed files are verified and reused. Removing MOSS clears its files under `tts-models/` and keeps existing audiobooks. Clearing the speech cache keeps MOSS installed.
-
-下载中可暂停换源，已通过校验的文件会复用。移除 MOSS 会清理 `tts-models/` 下的模型和运行库，保留已有有声书。清空朗读缓存不会移除模型。
 
 **Local Speech Service.** Read aloud can call an OpenAI-compatible speech service on your own machine. Pick the Kokoro-FastAPI (`http://127.0.0.1:8880/v1`), vLLM-Omni · Qwen3-TTS (`http://127.0.0.1:8091/v1`) or Xinference · CosyVoice2 (`http://127.0.0.1:9997/v1`) preset — the addresses are examples, not fixed defaults — or choose a custom OpenAI-compatible endpoint and enter its base URL (ending in `/v1`), model and voice. Audio is cached and played as WAV or MP3, and an engine that streams raw PCM is wrapped into WAV automatically. Kokoro defaults to the Mandarin voice `zf_xiaobei`. Use Qwen3 CustomVoice for preset speakers or Base for cloning. Base needs a reference URL or an absolute path on the server under `--allowed-local-media-path`. The transcript is optional. For Kokoro and Qwen3, leave language blank to follow the book. The form reports whether the service answers, refreshes the engine’s voice list, and sends one test sentence; configure it in Read-aloud settings or on the `ui-bookshelf` row’s Configure page in DSH Plugins. Engines are yours to start: the plugin never launches or manages engine processes. The first request after an engine starts may take 10–60 seconds to load weights, so it has its own longer timeout and a timed-out first request is not retried. The cache key covers the preset, language, model and reference audio, so changing them never replays old audio.
 

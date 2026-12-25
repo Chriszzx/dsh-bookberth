@@ -10,7 +10,7 @@ import { sanitizeFontSettings } from '../assets/reading-fonts.mjs'
 
 const SETTING_THEMES = new Set(['auto', 'light', 'dark'])
 const SETTING_PAGE_MARGINS = new Set(['standard', 'compact', 'fill'])
-const SETTING_PDF_FITS = new Set(['page', 'width', 'custom'])
+const SETTING_PDF_FITS = new Set(['auto', 'page', 'width', 'custom'])
 const SETTING_PDF_VIEWS = new Set(['continuous', 'single'])
 
 const MAX_BOOKMARKS = 500
@@ -105,6 +105,7 @@ function sanitizeSettings(value) {
   if (SETTING_PDF_FITS.has(value.pdfFit)) settings.pdfFit = value.pdfFit
   const pdfZoom = clampNumber(value.pdfZoom, 0.5, 3)
   if (pdfZoom !== undefined) settings.pdfZoom = Math.round(pdfZoom * 100) / 100
+  if (value.pdfColors === 'auto' || value.pdfColors === 'original') settings.pdfColors = value.pdfColors
   if (SETTING_PDF_VIEWS.has(value.pdfView)) settings.pdfView = value.pdfView
   // The Reader remembers the annotation style per book (§4.1 of the plan). It
   // is additive: a settings object without it keeps exactly its old shape, and

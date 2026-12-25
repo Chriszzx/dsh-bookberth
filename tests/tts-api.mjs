@@ -68,13 +68,13 @@ test('read-aloud routes expose capabilities, audio bytes and settings', async t 
   // Capabilities describe every provider without leaking any secret.
   const capabilities = await json('/tts/capabilities')
   assert.equal(capabilities.status, 200)
-  assert.deepEqual(capabilities.payload.providers.map(provider => provider.id), ['macos', 'windows', 'edge', 'deepseek', 'openai', 'local', 'moss'])
+  assert.deepEqual(capabilities.payload.providers.map(provider => provider.id), ['macos', 'windows', 'edge', 'deepseek', 'openai', 'local'])
   const providerById = Object.fromEntries(capabilities.payload.providers.map(provider => [provider.id, provider]))
-  assert.equal(providerById.moss.configured, false)
-  assert.equal((await json('/tts/moss')).payload.phase, 'idle')
-  assert.equal((await send('POST', '/tts/moss', { action: 'install', source: 'https://example.com' })).status, 400)
-  assert.equal((await send('POST', '/tts/moss', { action: 'other' })).status, 400)
-  assert.equal((await send('PUT', '/tts/settings', { settings: { provider: 'moss' } })).status, 409)
+  assert.equal('moss' in capabilities.payload, false)
+  assert.equal((await json('/tts/moss')).status, 404)
+  assert.equal((await send('POST', '/tts/moss', { action: 'install' })).status, 404)
+  assert.equal((await send('PUT', '/tts/settings', { settings: { provider: 'moss' } })).status, 400)
+  assert.equal((await synthesize({ provider: 'moss', text: 'test' })).status, 400)
   assert.equal(providerById.macos.configured, true)
   assert.equal(providerById.macos.available, true)
   assert.equal(providerById.windows.configured, false)
@@ -84,7 +84,6 @@ test('read-aloud routes expose capabilities, audio bytes and settings', async t 
   assert.equal(capabilities.payload.defaultProvider, 'macos')
   assert.deepEqual(capabilities.payload.settings, {
     provider: 'macos', voice: '', speed: 1, autoPageTurn: true, autoVoice: true,
-    moss: { voice: 'Lingyu' },
     deepseek: { voice: 'stella' },
     openai: { baseUrl: '', model: '', voice: '', format: 'mp3' },
     edge: { voice: '', pitch: 0 },

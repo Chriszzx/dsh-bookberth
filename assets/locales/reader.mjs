@@ -3,6 +3,15 @@
 // no static import). `en` and `zh` must keep the same key set.
 
 export const en = {
+  readingTime: 'Reading time',
+  timeSession: 'This session',
+  timeRecent: 'Last 14 days',
+  timeTotal: 'Total',
+  timeLast: 'Last read',
+  timeLessMinute: 'Under 1 min',
+  timeHours: '{count} hr',
+  timeMinutes: '{count} min',
+  pdfAuto: 'Auto',
   shelfStateUnavailable: 'Some reading records could not be loaded. Their progress and bookmark counts are unavailable.',
   readAloud: 'Read aloud',
   readerLabel: 'Reading {title}',
@@ -82,6 +91,15 @@ export const en = {
 }
 
 export const zh = {
+  readingTime: '阅读时长',
+  timeSession: '本次',
+  timeRecent: '最近两周',
+  timeTotal: '累计',
+  timeLast: '上次阅读',
+  timeLessMinute: '不足 1 分钟',
+  timeHours: '{count} 小时',
+  timeMinutes: '{count} 分钟',
+  pdfAuto: '自动',
   shelfStateUnavailable: '部分阅读记录读取失败，暂时无法显示这些书的进度和书签数。',
   readAloud: '朗读',
   readerLabel: '正在阅读《{title}》',

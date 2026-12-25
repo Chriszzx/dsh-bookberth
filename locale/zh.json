@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "书架",
-    "description": "在侧栏「书架」导入、阅读、标注和讨论 PDF 与 EPUB。可一键下载 MOSS 离线朗读，也可选择系统语音或在线服务。",
+    "description": "在侧栏「书架」导入、阅读、标注和讨论 PDF 与 EPUB。可选系统语音、在线服务或已有的本地语音服务。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

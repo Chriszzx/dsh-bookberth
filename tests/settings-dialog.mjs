@@ -98,10 +98,7 @@ apply(
     webServer: { register(value) { route = value; return () => {} } },
     logger: { info() {}, warn() {}, error() {} },
   },
-  { tts: { platform: 'darwin', run: makeRun(), mossOptions: {
-    filesFor: () => [],
-    engineFactory: () => ({ close() {}, async synthesize() { return { audio: Buffer.from('RIFFmockwav'), mime: 'audio/wav', ext: '.wav' } } }),
-  } } },
+  { tts: { platform: 'darwin', run: makeRun() } },
 )
 
 const page = `<!doctype html><html><head><meta charset="utf-8"><style>html,body,#root{height:100%;margin:0}</style></head><body><div id="root"></div>
@@ -341,7 +338,7 @@ try {
     for(const expected of ['macos','windows','edge','deepseek','openai','local']){
       check(ids.includes(expected),'provider '+expected+' listed: '+ids.join(','));
     }
-    check(!!document.querySelector('.bs-moss-shortcut'),'offline shortcut next to system voices');
+    check(!ids.includes('moss'),'removed provider is absent');
     check(!!document.querySelector('.bs-settings-cache'),'cache row is shown');
     const voiceSelect=document.querySelector('select[aria-label="ttsVoice"]');
     check(!!voiceSelect,'voice select is present');
@@ -376,28 +373,6 @@ try {
     await until(()=>[...document.querySelectorAll('.bs-settings-body select')].some(node=>node.getAttribute('aria-label')==='ttsVoice'));
     const edgeVoices=[...document.querySelectorAll('.bs-settings-body select')].find(node=>node.getAttribute('aria-label')==='ttsVoice');
     check(edgeVoices.options.length>5,'edge voices listed: '+edgeVoices.options.length);
-    const shortcut=document.querySelector('.bs-settings-body .bs-moss-shortcut');
-    check(!!shortcut,'MOSS is visible while Edge is selected');
-    shortcut.click();
-    await until(()=>document.querySelector('.bs-settings-body .bs-moss[data-phase="idle"]'));
-    const moss=document.querySelector('.bs-settings-body .bs-moss');
-    const sources=moss.querySelector('select[aria-label="mossSource"]');
-    check([...sources.options].map(o=>o.value).join(',')==='modelscope,huggingface','official model sources');
-    check(moss.querySelector('select[aria-label="ttsVoice"]').options.length===6,'six offline voices');
-    check(moss.querySelector('.bs-moss-primary').textContent==='mossInstall','one click installation');
-    setter.call(sources,'huggingface');sources.dispatchEvent(new Event('change',{bubbles:true}));
-    const offlineVoice=moss.querySelector('select[aria-label="ttsVoice"]');
-    setter.call(offlineVoice,'Weiguo');offlineVoice.dispatchEvent(new Event('change',{bubbles:true}));
-    await wait(60);
-    moss.querySelector('.bs-moss-primary').click();
-    await until(()=>moss.dataset.phase==='ready' && moss.textContent.includes('mossEnabled'));
-    const selected=moss.querySelector('select[aria-label="ttsVoice"]');
-    check(selected.value==='Weiguo','installation remembers selected voice: '+selected.value);
-    check(moss.querySelector('.bs-moss-primary').textContent==='mossListen','offline preview');
-    moss.querySelector('.bs-moss-remove').click();
-    await until(()=>moss.textContent.includes('mossRemoveHint'));
-    [...moss.querySelectorAll('button')].find(b=>b.textContent==='mossRemove').click();
-    await until(()=>providerSelect.value==='macos');
     chooseProvider('local');
     await until(()=>document.querySelector('.bs-settings-body select[aria-label="ttsLocalPreset"]'));
     const status=document.querySelector('.bs-settings-body .bs-local-status');

@@ -55,7 +55,6 @@ export function apply(ctx, options = {}) {
     logger: ctx.logger,
     ...(options.tts || {}),
   })
-  ctx.effect(() => () => tts.moss.dispose(), 'bookshelf: offline speech worker')
   const audiobooks = createAudiobookService({ rootDir, tts, logger: ctx.logger })
 
   const library = createLibraryHandlers({ http, store, audiobooks, logger: ctx.logger })
@@ -107,6 +106,7 @@ export function apply(ctx, options = {}) {
     }, 'bookshelf: sidebar snapshot projection')
     ctx.effect(() => ctx.commands.register(createSidebarSnapshotCommand(sidebarSnapshots)), 'bookshelf: sidebar snapshot command')
   }
+  ctx.effect(() => library.dispose, 'bookshelf: reading time')
   ctx.effect(
     () => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler }),
     'bookshelf: http routes',

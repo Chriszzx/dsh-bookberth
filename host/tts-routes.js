@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 
+import { TTS_PROVIDERS } from '../tts/settings.js'
 import { replaceFile } from '../assets/atomic-file.mjs'
 
 import { API_PREFIX, HttpError } from './http.js'
@@ -110,6 +111,9 @@ export function createTtsRoutes({ http, tts, secrets, directoryPickerController 
     const body = await readJsonBody(request, 32 * 1024)
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'settings must be an object')
     const patch = body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings) ? body.settings : body
+    if (patch.provider !== undefined && !TTS_PROVIDERS.includes(patch.provider)) {
+      throw new HttpError(400, 'unknown TTS provider')
+    }
     const secretPatch = body.secrets && typeof body.secrets === 'object' && !Array.isArray(body.secrets) ? body.secrets : undefined
     if (secretPatch !== undefined) await writeSecrets(secretPatch)
     const settings = await tts.updateSettings(patch)
@@ -166,19 +170,6 @@ export function createTtsRoutes({ http, tts, secrets, directoryPickerController 
     sendJson(request, response, 200, { storage: tts.storage(), cache: await tts.cache.stats() })
   }
 
-  async function offlineSpeech(request, response) {
-    await tts.ready()
-    if (request.method === 'POST') {
-      if (!/^application\/json\b/i.test(request.headers['content-type'] || '')) throw new HttpError(415, 'JSON required')
-      const body = await readJsonBody(request, 1024)
-      if (body?.action === 'install') tts.moss.start(body)
-      else if (body?.action === 'pause') await tts.moss.pause()
-      else if (body?.action === 'remove') await tts.moss.remove()
-      else throw new HttpError(400, 'Unknown offline speech action')
-    }
-    sendJson(request, response, 200, tts.moss.status())
-  }
-
   async function cacheStats(request, response) {
     await tts.ready()
     sendJson(request, response, 200, await tts.cache.stats())
@@ -200,7 +191,6 @@ export function createTtsRoutes({ http, tts, secrets, directoryPickerController 
       GET: (request, response, context) => sendAudio(request, response, context.params[1]),
       HEAD: (request, response, context) => sendAudio(request, response, context.params[1]),
     }),
-    exactRoute(`${API_PREFIX}/tts/moss`, { GET: offlineSpeech, POST: offlineSpeech }),
     exactRoute(`${API_PREFIX}/tts/storage`, { POST: setStorage }),
     exactRoute(`${API_PREFIX}/tts/cache`, { GET: cacheStats, DELETE: clearCache }),
   ]

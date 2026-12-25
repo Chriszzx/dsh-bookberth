@@ -442,10 +442,12 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
 .bs-discussion-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
 .bs-reader-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px;text-align:center;font-size:13px;line-height:1.7;color:var(--dsw-alias-label-secondary)}
 .bs-reader-state-error{color:var(--dsw-alias-state-error-primary)}
-.bs-pdf-scroll{flex:1;min-height:0;overflow:auto;padding:24px 24px 64px;background:var(--dsw-alias-bg-layer-2);overscroll-behavior:contain}
-.bs-pdf-pages{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:min-content}
-.bs-pdf-page{position:relative;background:#fff;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 14px 32px -20px rgba(0,0,0,.6);overflow:hidden}
-.bs-pdf-canvas{display:block;max-width:100%;height:auto;transition:opacity .18s ease}
+.bs-pdf-scroll{flex:1;min-height:0;overflow:auto;overflow-anchor:none;background:var(--dsw-alias-bg-layer-2);overscroll-behavior:contain;container-type:inline-size}
+.bs-pdf-pages{display:flex;flex-direction:column;align-items:center;gap:16px;min-width:min-content;min-height:100%;box-sizing:border-box;padding:18px 24px}
+@container (width < 600px){.bs-pdf-pages{padding:10px;gap:10px}}
+.bs-pdf-scroll[data-mode=single] .bs-pdf-page{margin-block:auto}
+.bs-pdf-page{flex:none;position:relative;background:#fff;border-radius:2px;box-shadow:0 0 0 1px #10131814,0 2px 8px #10131812;overflow:hidden}
+.bs-pdf-canvas{display:block;width:100%;height:100%}
 .bs-pdf-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#fff;color:#8a8f98}
 .bs-epub-body{position:relative;flex:1;min-height:0;display:flex;background:var(--dsw-alias-bg-base)}
 .bs-epub-toc{flex:none;width:264px;min-width:0;display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--dsw-alias-border-l1);background:inherit}
@@ -945,7 +947,16 @@ button.bs-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);o
   .bs-reader-controls{gap:0}
 }
 .bs-page-nav{display:flex;align-items:center;justify-content:center;gap:4px;flex:0 0 32px;font-variant-numeric:tabular-nums}
-.bs-page-nav .bs-percent{position:absolute;right:15px}
+.bs-page-nav .bs-percent{display:flex;align-items:center;gap:4px;position:absolute;right:8px;border:0;background:transparent;cursor:pointer;padding:5px 8px;border-radius:14px;font:inherit;font-size:12px}
+.bs-page-nav .bs-percent:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.bs-apple-dialog[data-time=true]{width:min(366px,calc(100% - 20px));overflow:auto}
+.bs-time{margin:0 20px 14px;font-variant-numeric:tabular-nums}
+.bs-time div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0}
+.bs-time div+div{border-top:1px solid var(--dsw-alias-border-l1)}
+.bs-time dt{color:var(--dsw-alias-label-secondary)}
+.bs-time dd{margin:0;font-weight:550;text-align:right}
+.bs-meta{container-type:inline-size}
+@container (max-width:155px){.bs-book-sub .bs-shelf-time{display:none}}
 .bs-page-number{border:none;border-radius:20px;background:transparent;cursor:pointer;min-width:66px;font:inherit;font-size:12px;line-height:28px;padding-inline:11px;font-variant-numeric:tabular-nums}
 .bs-page-number:hover,.bs-page-number[aria-expanded=true]{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
 .bs-page-number:focus-visible,.bs-page-jump input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary)}
@@ -1492,7 +1503,10 @@ sup,sub{line-height:0}
       const status = bookStatus(book)
       const label = t(STATUS_LABEL_KEYS[status])
       const progress = status === 'reading' ? ` ${Math.round(bookPercent(book) * 100)}%` : ''
-      return `${label}${progress} · ${book.author?.trim() || t('unnamedAuthor')}`
+      const time = book.readingTime?.totalMs ? ' · ' + readingDuration(book.readingTime.totalMs, t) : ''
+      const author = ' · ' + (book.author?.trim() || t('unnamedAuthor'))
+      return { text: label + progress + time + author,
+        content: h(React.Fragment, null, label + progress, time && h('span', { className: 'bs-shelf-time' }, time), author) }
     }
 
     function coverStyle(book) {
@@ -3003,7 +3017,7 @@ sup,sub{line-height:0}
         }
         const current = settingsRef.current
         if (current === null) return Promise.reject(new Error(t('ttsNotReady')))
-        const localKey = current.provider === 'local' ? JSON.stringify(current.local) : current.moss?.voice || ''
+        const localKey = current.provider === 'local' ? JSON.stringify(current.local) : ''
         const key = `${localKey}\u0000${current.provider}\u0000${current.voice}\u0000${current.autoVoice}\u0000${languageRef.current}\u0000${current.speed}\u0000${text}`
         const cache = audioCacheRef.current
         if (cacheEnabled) {
@@ -3021,7 +3035,7 @@ sup,sub{line-height:0}
           })
           const budget = provider === 'local'
             ? (await loadClientLib(base, 'tts-local-form')).localSynthesisTimeoutMs(current.local)
-            : provider === 'moss' ? 185000 : TTS_SENTENCE_TIMEOUT_MS
+            : TTS_SENTENCE_TIMEOUT_MS
           let response
           try {
             response = await fetch(resourceUrl(base, `${API_ROOT}/tts/synthesize`), {
@@ -3088,23 +3102,11 @@ sup,sub{line-height:0}
       // temporary selection queue: its audio is never reused, and a scratch URL
       // that has expired (the Host prunes scratch files after ten minutes) is
       // synthesized once more instead of surfacing a playback error.
-      const playBatch = useCallback(async (batch, startIndex, continuation = false) => {
+      const playBatch = useCallback(async (batch, startIndex) => {
         const run = ++runRef.current
         batchRef.current = batch
         setStatus('loading')
         setError('')
-        // A download can finish after the settings panel has closed. Pick up
-        // the new voice at the next playback, never in the middle of a book.
-        const previous = settingsRef.current
-        if (!continuation && previous && providersRef.current.some(p => p.id === 'moss' && p.available)) {
-          const latest = await requestJson(base, '/tts/settings', { cache: 'no-store' }).catch(() => null)
-          if (runRef.current !== run) return null
-          if (previous === settingsRef.current && latest?.settings &&
-            (previous.provider === 'moss' || latest.settings.provider === 'moss') &&
-            (previous.provider !== latest.settings.provider || previous.moss?.voice !== latest.settings.moss?.voice)) {
-            applySettings(latest.settings)
-          }
-        }
         for (let index = startIndex; index < batch.length; index += 1) {
           if (runRef.current !== run) return null
           indexRef.current = index
@@ -3170,8 +3172,8 @@ sup,sub{line-height:0}
           setStatus('idle')
           return run
         }
-        return playBatch(nextBatch, 0, true)
-      }, [audioFor, playUrl, base, applySettings])
+        return playBatch(nextBatch, 0)
+      }, [audioFor, playUrl])
 
       const start = useCallback(async (driver) => {
         driverRef.current = driver
@@ -3443,7 +3445,6 @@ sup,sub{line-height:0}
       if (!settings) return ''
       if (provider === 'deepseek') return settings.deepseek && settings.deepseek.voice ? settings.deepseek.voice : 'stella'
       if (provider === 'openai') return settings.openai && settings.openai.voice ? settings.openai.voice : ''
-      if (provider === 'moss') return settings.moss?.voice || 'Lingyu'
       if (provider === 'local') return settings.local && settings.local.voice ? settings.local.voice : ''
       if (!settings.autoVoice) {
         if (settings.voice) return settings.voice
@@ -3744,170 +3745,15 @@ sup,sub{line-height:0}
       )
     }
 
-    const MOSS_CSS = `
-.bs-moss{display:grid;flex:1 1 100%;gap:10px;min-width:0;padding:13px 0;font-size:13px;color:var(--dsw-alias-label-primary)}
-.bs-moss-head,.bs-moss-line,.bs-moss-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
-.bs-moss-head strong{font-size:14px;font-weight:600}
-.bs-moss small{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
-.bs-moss-line select{flex:0 1 62%;min-width:0;max-width:100%;margin:0;padding:6px 8px;font:inherit;color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}
-.bs-moss-actions{justify-content:flex-start}
-.bs-moss button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 11px;line-height:1.5;font-size:12.5px;font-weight:500;border-radius:9px;cursor:pointer;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:inherit}
-.bs-moss button:disabled{opacity:.55;cursor:default}
-.bs-moss .bs-moss-primary{color:var(--dsw-alias-label-primary-foreground,#fff);background:var(--dsw-alias-brand-primary);border-color:transparent}
-.bs-moss button:not(:disabled):hover{filter:brightness(.92)}
-.bs-moss .bs-moss-remove{border:none;color:var(--dsw-alias-label-secondary);margin-left:auto}
-.bs-moss [role=alert]{color:var(--dsw-alias-state-error-primary)}
-.bs-moss progress{display:block;width:100%;height:7px;accent-color:var(--dsw-alias-brand-primary)}
-.bs-moss-shortcut{display:flex;align-items:center;min-height:44px;width:100%;gap:6px;padding:6px 0;border:0;border-top:1px solid var(--dsw-alias-border-l1);background:none;color:inherit;font:inherit;cursor:pointer}
-.bs-moss-shortcut span{margin-left:auto;color:var(--dsw-alias-label-secondary)}
-.bs-moss-shortcut:hover span{color:var(--dsw-alias-brand-primary)}
-.bs-cfg .bs-moss{padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
-.bs-moss-advanced>summary{cursor:pointer;font-size:13px;font-weight:500;padding:10px 0}
-.bs-moss-advanced[open]>div{display:grid;gap:12px;min-width:0}
-`
-
     function speechProviderLabel(t, item) {
-      const key = { macos: 'voiceMac', windows: 'voiceWindows', moss: 'voiceMoss', edge: 'voiceEdge',
+      const key = { macos: 'voiceMac', windows: 'voiceWindows', edge: 'voiceEdge',
         deepseek: 'voiceDeepSeek', openai: 'voiceOpenAI', local: 'voiceServer' }[item.id]
       return key ? t(key) : item.label
     }
 
-    function MossPanel({ t, base, provider, initialVoice, onVoice, onRefresh, standalone = false }) {
-      const [state, setState] = useState(null)
-      const [source, setSource] = useState('modelscope')
-      const [voice, setVoice] = useState(initialVoice || 'Lingyu')
-      const [busy, setBusy] = useState(false)
-      const [problem, setProblem] = useState('')
-      const [confirm, setConfirm] = useState(false)
-      const [playing, setPlaying] = useState(false)
-      const audio = useRef(null)
-      const actions = useRef(null)
-      const current = useRef(null)
-      const phase = state?.phase
-      const ready = phase === 'ready'
-      const pending = phase === 'downloading' || phase === 'checking' || phase === 'removing'
-      const stop = () => {
-        audio.current?.pause()
-        audio.current = null
-        setPlaying(false)
-      }
-      const apply = next => {
-        const old = current.current
-        current.current = next
-        setState(next)
-        if (!old || next.phase === 'downloading') setSource(next.source)
-        if (next.phase === 'downloading' || next.phase === 'checking' || (!old && next.phase === 'paused')) {
-          setVoice(next.voice)
-          if (old?.voice !== next.voice) onVoice?.(next.voice)
-        }
-        if ((next.phase === 'ready') !== Boolean(provider.configured) || (old && next.active !== old.active)) {
-          onRefresh().catch(() => setProblem(t('mossStatusError')))
-        }
-      }
-      actions.current = apply
-      useEffect(() => {
-        let disposed = false
-        let timer
-        const poll = async () => {
-          try {
-            const next = await requestJson(base, '/tts/moss', { cache: 'no-store' })
-            if (disposed) return
-            actions.current(next)
-            setProblem('')
-            if (['downloading', 'checking', 'removing'].includes(next.phase)) timer = setTimeout(poll, 1000)
-          } catch {
-            if (!disposed) {
-              setProblem(t('mossStatusError'))
-              timer = setTimeout(poll, 4000)
-            }
-          }
-        }
-        if (!busy) void poll()
-        return () => { disposed = true; clearTimeout(timer) }
-      }, [base, busy])
-      useEffect(() => () => { audio.current?.pause(); audio.current = null }, [])
-      const act = async action => {
-        if (busy) return
-        stop()
-        setBusy(true)
-        setProblem('')
-        setConfirm(false)
-        try {
-          if (action === 'enable') {
-            await requestJson(base, '/tts/settings', {
-              method: 'PUT', headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ settings: { provider: 'moss', moss: { voice } } }),
-            })
-            await onRefresh()
-          } else {
-            apply(await requestJson(base, '/tts/moss', {
-              method: 'POST', headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ action, source, voice }),
-            }))
-          }
-        } catch (error) {
-          setProblem(error.message)
-        } finally {
-          setBusy(false)
-        }
-      }
-      const preview = async () => {
-        if (audio.current) return stop()
-        const el = new Audio()
-        audio.current = el
-        setProblem('')
-        setPlaying(true)
-        try {
-          const response = await requestJson(base, '/tts/synthesize', {
-            method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ provider: 'moss', voice, text: t('mossSample'), speed: 1, cache: false }),
-            signal: AbortSignal.timeout(180000),
-          })
-          if (el !== audio.current) return
-          el.src = resourceUrl(base, response.url)
-          el.onended = stop
-          el.onerror = () => { if (el === audio.current) { stop(); setProblem(t('ttsPlaybackFailed')) } }
-          await el.play()
-        } catch (error) {
-          if (el === audio.current) { stop(); setProblem(error.message) }
-        }
-      }
-      const select = (label, value, onSelect, items) => h('label', { className: 'bs-moss-line', key: label },
-        h('span', null, t(label)), h('select', { 'aria-label': t(label), value, disabled: pending || busy,
-          onChange: e => onSelect(e.target.value) },
-        items.map(item => h('option', { key: item.id, value: item.id }, item.label))))
-      const button = (label, click, className) => h('button', { type: 'button', onClick: click, disabled: busy, className }, t(label))
-      const percent = Math.floor(100 * state?.bytes / (state?.total || 1))
-      return h('section', { className: 'bs-moss', 'data-phase': phase || 'loading', 'aria-label': t('voiceMoss') },
-        h('div', { className: 'bs-moss-head' }, h('strong', null, t(standalone ? 'voiceMoss' : 'offlineModel')),
-          h('small', null, ready ? t(state.active ? 'mossEnabled' : 'mossInstalled') : t('mossSize'))),
-        !ready && select('mossSource', source, setSource, [
-          { id: 'modelscope', label: 'ModelScope' }, { id: 'huggingface', label: 'Hugging Face' },
-        ]),
-        select('ttsVoice', voice, id => { stop(); setVoice(id); onVoice?.(id) },
-          provider.voices.map(v => ({ ...v, label: t('moss' + v.id) }))),
-        ((pending && phase !== 'removing') || phase === 'paused') && h('div', { role: 'status' },
-          h('div', { className: 'bs-moss-line' },
-            h('small', null, t(phase === 'checking' ? 'mossChecking' : phase === 'paused' ? 'mossPaused' : 'mossDownloading')),
-            h('small', null, `${percent}% · ${Math.round(state.bytes / 1e6)} / ${Math.round(state.total / 1e6)} MB`)),
-          h('progress', { max: 100, value: percent })),
-        (problem || state?.failure) && h('div', { role: 'alert' }, problem || t(
-          state.failure === 'space' ? 'mossFull' : state.failure === 'runtime' ? 'mossRuntime' : 'mossNetwork')),
-        confirm ? h('div', { className: 'bs-moss-actions' },
-          h('small', null, t('mossRemoveHint')), button('cancel', () => setConfirm(false)), button('mossRemove', () => act('remove')))
-          : state && h('div', { className: 'bs-moss-actions' },
-            ready && button(playing ? 'mossStop' : 'mossListen', preview, 'bs-moss-primary'),
-            ready && standalone && (!state.active || voice !== initialVoice) && button('mossEnable', () => act('enable')),
-            !ready && !pending && button(phase === 'paused' ? 'mossResume' : phase === 'failed' ? 'mossRetry' : 'mossInstall',
-              () => act('install'), 'bs-moss-primary'),
-            phase === 'downloading' && button('mossPause', () => act('pause')),
-            !pending && phase !== 'idle' && button('mossRemove', () => setConfirm(true), 'bs-moss-remove')),
-      )
-    }
-
     function speechProviderOptions(providers, t) {
       const groups = [
-        ['voiceDevice', ['macos', 'windows', 'moss']],
+        ['voiceDevice', ['macos', 'windows']],
         ['voiceOnline', ['edge', 'deepseek']],
         ['voiceAdvanced', ['local', 'openai']],
       ]
@@ -3925,10 +3771,9 @@ sup,sub{line-height:0}
         .map(value => h('option', { key: value, value: String(value) }, `${value}×`))
     }
 
-    function TtsConfigFields({ t, base, manageOffline = false, onMossRefresh, providers, secrets, draft, onChange, localLib = null, localCaps = null, localProbing = false, localClient = null, localDirty = false, localSaved = null }) {
+    function TtsConfigFields({ t, providers, secrets, draft, onChange, localLib = null, localCaps = null, localProbing = false, localClient = null, localDirty = false, localSaved = null }) {
       const provider = providers.find((item) => item.id === draft.provider)
       const voices = provider ? provider.voices || [] : []
-      const moss = providers.find(item => item.id === 'moss' && item.available)
       return h(
         React.Fragment,
         null,
@@ -3954,11 +3799,6 @@ sup,sub{line-height:0}
             },
           }, speechProviderOptions(providers, t)),
         ),
-        moss && h('style', null, MOSS_CSS),
-        moss && draft.provider === 'moss' && h(MossPanel, {
-          base, t, provider: moss, initialVoice: draft.moss.voice, onRefresh: onMossRefresh,
-          onVoice: voice => onChange({ ...draft, moss: { voice } }),
-        }),
         draft.provider === 'local' && h('p', { className: 'bs-settings-hint' }, t('localSectionHint')),
         (draft.provider === 'macos' || draft.provider === 'windows')
           ? h(VoiceSelect, {
@@ -4100,9 +3940,6 @@ sup,sub{line-height:0}
             onChange: (event) => onChange({ ...draft, speed: Number(event.target.value) }),
           }, speechSpeedOptions(draft.speed)),
         ),
-        manageOffline && moss && draft.provider !== 'moss' && h('button', {
-          type: 'button', className: 'bs-moss-shortcut', onClick: () => onChange({ ...draft, provider: 'moss' }),
-        }, t('offlineModel'), h('span', null, 'MOSS · ', t(moss.configured ? 'mossInstalled' : 'mossNotInstalled')), h(ChevronRightIcon, { size: 14 })),
       )
     }
 
@@ -4114,7 +3951,6 @@ sup,sub{line-height:0}
         autoVoice: settings ? settings.autoVoice !== false : true,
         openai: settings && settings.openai ? { ...settings.openai } : { baseUrl: '', model: '', voice: '', format: 'mp3' },
         deepseek: settings && settings.deepseek ? { ...settings.deepseek } : { voice: 'stella' },
-        moss: { voice: settings?.moss?.voice || 'Lingyu' },
         edge: settings && settings.edge ? { ...settings.edge } : { voice: '', pitch: 0 },
         // Kept as the stored segment: assets/lib/tts-local-form.mjs normalises it
         // when the local form renders, and still reads the legacy `endpoint`.
@@ -4128,7 +3964,6 @@ sup,sub{line-height:0}
       if (draft.provider === 'macos' || draft.provider === 'windows') return draft.autoVoice ? '' : draft.voice
       if (draft.provider === 'deepseek') return draft.deepseek.voice
       if (draft.provider === 'edge') return draft.edge.voice
-      if (draft.provider === 'moss') return draft.moss.voice
       if (draft.provider === 'local') return draft.local.voice
       return draft.openai.voice
     }
@@ -4140,7 +3975,7 @@ sup,sub{line-height:0}
         if (draft[key] !== initial[key]) patch[key] = draft[key]
       }
       const section = draft.provider
-      if (['deepseek', 'openai', 'edge', 'local', 'moss'].includes(section)) {
+      if (['deepseek', 'openai', 'edge', 'local'].includes(section)) {
         const changed = section === 'local' && localLib
           ? localLib.changedLocalFields(draft.local, initial.local)
           : Object.fromEntries(Object.entries(draft[section]).filter(([key, value]) => value !== initial[section][key]))
@@ -4148,7 +3983,7 @@ sup,sub{line-height:0}
       }
       // Older clients use the global voice. Update it only when the chosen
       // provider or its voice changes, so another window's edit survives.
-      if (section !== 'moss' && (section !== initial.provider || ttsDraftVoice(draft) !== ttsDraftVoice(initial))) {
+      if (section !== initial.provider || ttsDraftVoice(draft) !== ttsDraftVoice(initial)) {
         patch.voice = ttsDraftVoice(draft) || ''
       }
       return patch
@@ -4428,14 +4263,6 @@ sup,sub{line-height:0}
         panels.push(h('div', { className: 'bs-tts-settings', key: 'voice', role: 'dialog', 'aria-label': t('ttsVoice') },
           h(TtsConfigFields, {
             t,
-            base, onMossRefresh: async () => {
-              const latest = await readAloud.refresh()
-              if (!latest || !draftBaseline.current) return
-              draftBaseline.current = { ...draftBaseline.current, provider: latest.settings.provider, moss: latest.settings.moss }
-              setDraft(current => current?.provider === 'moss'
-                ? { ...current, provider: latest.settings.provider, moss: latest.settings.moss }
-                : current)
-            },
             providers: readAloud.providers,
             secrets: readAloud.secrets,
             draft,
@@ -4450,7 +4277,7 @@ sup,sub{line-height:0}
           saveError !== '' ? h('p', { className: 'bs-tts-error' }, saveError) : null,
           h('div', { className: 'bs-tts-actions' },
             h('button', { type: 'button', className: 'bs-button', onClick: () => setVoiceOpen(false), disabled: saving }, t('cancel')),
-            h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: save, disabled: saving || (draft.provider === 'moss' && !readAloud.providers.find(item => item.id === 'moss')?.configured) }, saving ? t('saving') : t('save')),
+            h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: save, disabled: saving }, saving ? t('saving') : t('save')),
           ),
         ))
       }
@@ -4815,16 +4642,7 @@ sup,sub{line-height:0}
               draft === null || panel === null
                 ? h('p', { className: 'bs-settings-hint' }, t('ttsLoading'))
                 : h(TtsConfigFields, {
-                    t, manageOffline: true,
-                    base, onMossRefresh: async () => {
-                      const latest = await requestJson(base, '/tts/capabilities')
-                      setPanel(latest)
-                      if (latest.settings.provider === 'moss' || !latest.providers.find(item => item.id === 'moss')?.configured) {
-                        setDraft(current => current?.provider === 'moss'
-                          ? { ...current, provider: latest.settings.provider, moss: latest.settings.moss }
-                          : current)
-                      }
-                    },
+                    t,
                     providers: panel.providers,
                     secrets: panel.secrets,
                     draft,
@@ -4892,9 +4710,9 @@ sup,sub{line-height:0}
             error && h('p', { className: 'bs-rename-error', role: 'alert' }, error),
             notice && h('p', { className: 'bs-settings-notice', role: 'status' }, notice),
             h('div', { className: 'bs-settings-actions' },
-              draft?.provider !== 'moss' && h('button', { type: 'button', className: 'bs-button', onClick: testSpeech, disabled: saving || draft === null || (draft.provider === 'local' && localDirty) }, t('ttsTest')),
+              h('button', { type: 'button', className: 'bs-button', onClick: testSpeech, disabled: saving || draft === null || (draft.provider === 'local' && localDirty) }, t('ttsTest')),
               h('button', { type: 'button', className: 'bs-button bs-button-primary', onClick: saveSpeech,
-                disabled: saving || draft === null || (draft.provider === 'moss' && !panel?.providers.find(item => item.id === 'moss')?.configured) }, t('settingsSaveSpeech')))),
+                disabled: saving || draft === null }, t('settingsSaveSpeech')))),
         ),
       )
     }
@@ -5074,7 +4892,121 @@ sup,sub{line-height:0}
       }
     }
 
-    function PageNavigation({ t, pages, progress }) {
+    function readingDuration(ms, t) {
+      if (!ms) return '—'
+      const minutes = Math.floor(ms / 60000)
+      if (!minutes) return t('timeLessMinute')
+      const hours = Math.floor(minutes / 60)
+      const rest = minutes % 60
+      return [hours && t('timeHours', { count: hours }), rest && t('timeMinutes', { count: rest })].filter(Boolean).join(' ')
+    }
+
+    function ClockIcon({ size = 16 }) {
+      return svgIcon(size, [h('circle', { key: 1, cx: 12, cy: 12, r: 9 }), h('path', { key: 2, d: 'M12 6.5V12l4 2.5' })])
+    }
+
+    // Keep pending writes alive across panel switches. A retry sends the
+    // identical interval, never the time spent away from the reader.
+    const timeWrites = new Map()
+    function sendTime(base, id, run, to, closing) {
+      const sequence = ++run.sequence
+      const write = async () => {
+        // Compute the start after earlier writes settle. On failure the next
+        // submission includes the unsaved span, without double-counting it.
+        const from = run.from
+        if (from > to) return
+        const options = {
+          method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session: run.session, sequence, from, to }),
+        }
+        const post = () => requestJson(base, `/books/${id}/reading-time`, options)
+        const result = await post().catch(post)
+        if (sequence === 1) run.previous = result.previous
+        run.from = Math.max(run.from, to)
+        run.elapsed += result.elapsed
+        return result.readingTime
+      }
+      const earlier = timeWrites.get(id)
+      // A page may disappear before another promise resolves. Start the
+      // keepalive fetch immediately on exit. The Host unions overlapping spans.
+      const pending = (earlier && !closing ? earlier.then(write) : write()).catch(() => undefined)
+      const settled = earlier && closing ? Promise.all([earlier, pending]) : pending
+      timeWrites.set(id, settled)
+      settled.then(() => {
+        if (timeWrites.get(id) === settled) timeWrites.delete(id)
+      })
+      return pending
+    }
+
+    function useReadingTime(base, book, ready, shell) {
+      const entered = useRef(Date.now())
+      const current = useRef(null)
+      const [stats, setStats] = useState(null)
+      useLayoutEffect(() => {
+        if (ready === null) entered.current = null
+        if (!ready) return
+        const node = shell.current
+        let active
+        function save(closing = false) {
+          if (!active) return
+          const run = active
+          const to = Math.max(run.from, Date.now())
+          sendTime(base, book.id, run, to, closing).then(summary => {
+            if (active !== run || !summary) return
+            setStats({ ...summary, sessionMs: run.elapsed, lastAt: run.previous })
+          })
+        }
+        function stop() {
+          if (!active) return
+          clearInterval(active.timer)
+          save(true)
+          active = null
+        }
+        function sync() {
+          if (!node?.getClientRects().length) {
+            entered.current = null
+            return stop()
+          }
+          if (active) return
+          const from = entered.current ?? Date.now()
+          entered.current = null
+          active = { from, session: newBookmarkId(), sequence: 0, elapsed: 0,
+            previous: book.readingTime?.lastAt, timer: setInterval(save, 30000) }
+          current.current = save
+          save()
+        }
+        const observer = new ResizeObserver(sync)
+        observer.observe(node)
+        sync()
+        window.addEventListener('pagehide', stop)
+        window.addEventListener('pageshow', sync)
+        return () => {
+          observer.disconnect()
+          window.removeEventListener('pagehide', stop)
+          window.removeEventListener('pageshow', sync)
+          stop()
+          current.current = null
+        }
+      }, [base, book.id, ready, shell])
+      return { stats, save: () => current.current?.() }
+    }
+
+    function TimeDialog({ t, book, stats, onClose }) {
+      const values = stats || book.readingTime || {}
+      const row = (label, value) => h('div', null, h('dt', null, t(label)), h('dd', null, value))
+      const last = values.lastAt && new Date(values.lastAt).toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+      })
+      return h(ShelfDialog, { t, title: t('readingTime'), subtitle: book.title || t('untitled'), onClose, time: true },
+        h('dl', { className: 'bs-time' },
+          stats && row('timeSession', readingDuration(values.sessionMs, t)),
+          row('timeRecent', readingDuration(values.recentMs, t)),
+          row('timeTotal', readingDuration(values.totalMs, t)),
+          row('timeLast', last || '—')))
+    }
+
+
+    function PageNavigation({ t, pages, progress, onTime }) {
       const [target, setTarget] = useState(null)
       const button = useRef(null)
       const close = useCallback(() => {
@@ -5104,7 +5036,8 @@ sup,sub{line-height:0}
           onClick: () => setTarget(String(pages.current)),
         }, h('span', { 'aria-live': 'polite', 'aria-atomic': 'true' }, pages.label)),
         turnButton(1, t('nextPage'), ChevronRightIcon, pages.last),
-        h('span', { className: 'bs-control-label bs-percent' }, Math.round(progress.percent * 100) + '%'),
+        h('button', { type: 'button', className: 'bs-control-label bs-percent', onClick: onTime,
+          title: t('readingTime'), 'aria-label': t('readingTime'), 'aria-haspopup': 'dialog' }, h(ClockIcon, { size: 13 }), Math.round(progress.percent * 100) + '%'),
         open && h(React.Fragment, null,
           h('div', { className: 'bs-popover-backdrop', onClick: close }),
           h('form', {
@@ -5129,8 +5062,10 @@ sup,sub{line-height:0}
       )
     }
 
-    function ReaderShell({ t, base, book, pagination, dismissTools, readerTheme, onBack, navigationToggle, controls, children, state, progress, speech, readerState }) {
+    function ReaderShell({ t, base, book, timeReady, pagination, dismissTools, readerTheme, onBack, navigationToggle, controls, children, state, progress, speech, readerState }) {
       const shellRef = useRef(null)
+      const [timeOpen, setTimeOpen] = useState(false)
+      const time = useReadingTime(base, book, timeReady, shellRef)
       const chromeRef = useRef(null)
       const [focusMode, setFocusMode] = useState(false)
       const [isFullscreen, setIsFullscreen] = useState(false)
@@ -5353,7 +5288,9 @@ sup,sub{line-height:0}
                   })
                 : null,
             ),
-        pagination && progress ? h(PageNavigation, { key: pagination.local ? 'chapter' : 'book', t, pages: pagination, progress }) : null,
+        pagination && progress ? h(PageNavigation, { key: pagination.local ? 'chapter' : 'book', t, pages: pagination, progress,
+          onTime: () => { dismissTools?.(); time.save(); setTimeOpen(true) } }) : null,
+        timeOpen && h(TimeDialog, { t, book, stats: time.stats || {}, onClose: () => setTimeOpen(false) }),
         focusMode ? null : progress ? h(ReadingProgress, { t, percent: progress.percent, onSeek: progress.onSeek }) : null,
         focusMode
           ? h(
@@ -5484,74 +5421,58 @@ sup,sub{line-height:0}
     // PDF reader: page rendering, zoom/fit modes, bookmarks and read-aloud page
     // batches.
 
-    function PdfPage({ pdfDocument, pageNumber, pageWidth, zoom, t }) {
+    function PdfPage({ pdfDocument, pageNumber, pageWidth, aspect, onAspect, onPaint, t }) {
       const holderRef = useRef(null)
       const canvasRef = useRef(null)
-      const taskRef = useRef(null)
       const [visible, setVisible] = useState(false)
       const [state, setState] = useState('idle')
 
       useEffect(() => {
-        const node = holderRef.current
-        if (node === null || typeof IntersectionObserver === 'undefined') {
+        if (typeof IntersectionObserver === 'undefined') {
           setVisible(true)
-          return undefined
+          return
         }
-        const observer = new IntersectionObserver(
-          (entries) => {
-            for (const entry of entries) {
-              if (entry.isIntersecting) {
-                setVisible(true)
-                observer.disconnect()
-                return
-              }
-            }
-          },
-          { rootMargin: '900px 0px' },
-        )
-        observer.observe(node)
+        const observer = new IntersectionObserver(entries => setVisible(entries.at(-1).isIntersecting),
+          { root: holderRef.current.closest('.bs-pdf-scroll'), rootMargin: '900px 0px' })
+        observer.observe(holderRef.current)
         return () => observer.disconnect()
       }, [])
 
       useEffect(() => {
-        if (!visible || !pdfDocument || pageWidth <= 0) return undefined
+        const canvas = canvasRef.current
+        if (!visible || !pageWidth) {
+          canvas.width = canvas.height = 0
+          setState('idle')
+          return
+        }
         let cancelled = false
-        // Serialize renders on this canvas: a width or zoom change cancels the
-        // previous task, and the next one waits for that cancellation to settle
-        // before calling render() again. PDF.js refuses two live renders on one
-        // canvas.
-        const previous = taskRef.current
-        setState('rendering')
+        let task
         ;(async () => {
-          if (previous !== null) {
-            try {
-              await previous.promise
-            } catch {
-              // A canceled render rejects; the canvas is free afterwards.
-            }
-          }
-          if (cancelled) return
           try {
             const page = await pdfDocument.getPage(pageNumber)
             if (cancelled) return
-            const baseViewport = page.getViewport({ scale: 1 })
-            const cssWidth = Math.max(1, Math.round(pageWidth * zoom))
-            const ratio = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1))
-            const viewport = page.getViewport({ scale: (cssWidth / baseViewport.width) * ratio })
-            const canvas = canvasRef.current
-            if (canvas === null || cancelled) return
-            canvas.width = Math.max(1, Math.floor(viewport.width))
-            canvas.height = Math.max(1, Math.floor(viewport.height))
-            canvas.style.width = `${cssWidth}px`
-            canvas.style.height = 'auto'
-            const context = canvas.getContext('2d', { alpha: false })
-            if (context === null) throw new Error('canvas is unavailable')
-            const task = page.render({ canvasContext: context, viewport, intent: 'display' })
-            taskRef.current = task
+            const original = page.getViewport({ scale: 1 })
+            const ratio = original.height / original.width
+            onAspect(pageNumber, ratio)
+            // Cap the backing store for large scans and very wide displays.
+            const density = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1),
+              Math.sqrt(16000000 / ratio) / pageWidth, 16384 / (pageWidth * Math.max(1, ratio)))
+            const viewport = page.getViewport({ scale: pageWidth * density / original.width })
+            const buffer = document.createElement('canvas')
+            buffer.width = Math.max(1, Math.floor(viewport.width))
+            buffer.height = Math.max(1, Math.floor(viewport.height))
+            task = page.render({ canvasContext: buffer.getContext('2d', { alpha: false }), viewport, intent: 'display' })
             await task.promise
-            if (!cancelled) setState('ready')
+            if (cancelled) return
+            // Swap pixels in one frame. Keep the previous page visible during zoom.
+            canvas.width = buffer.width
+            canvas.height = buffer.height
+            canvas.getContext('2d', { alpha: false }).drawImage(buffer, 0, 0)
+            buffer.width = buffer.height = 0
+            setState('ready')
+            onPaint(pageNumber)
           } catch (error) {
-            if (!cancelled && error && error.name !== 'RenderingCancelledException') {
+            if (!cancelled && error?.name !== 'RenderingCancelledException') {
               setState('error')
               console.error('bookshelf: PDF page failed', error)
             }
@@ -5559,66 +5480,46 @@ sup,sub{line-height:0}
         })()
         return () => {
           cancelled = true
-          const current = taskRef.current
-          if (current !== null) {
-            try {
-              current.cancel()
-            } catch {
-              // Rendering already settled.
-            }
-          }
+          task?.cancel()
         }
-      }, [visible, pdfDocument, pageNumber, pageWidth, zoom])
+      }, [visible, pdfDocument, pageNumber, pageWidth, onAspect, onPaint])
 
-      const renderedWidth = pageWidth > 0 ? Math.round(pageWidth * zoom) : 240
-      return h(
-        'div',
-        {
-          ref: holderRef,
-          className: 'bs-pdf-page',
-          'data-page-number': pageNumber,
-          style: {
-            width: `${renderedWidth}px`,
-            minHeight: state === 'ready' ? 0 : Math.round(renderedWidth * 1.33),
-          },
-        },
-        h('canvas', {
-          ref: canvasRef,
-          className: 'bs-pdf-canvas',
-          style: { opacity: state === 'ready' ? 1 : 0 },
-          'aria-label': t('pageLabel', { number: pageNumber }),
-        }),
-        state !== 'ready'
-          ? h('div', { className: 'bs-pdf-placeholder' }, state === 'error' ? t('pageFailed') : h(Spinner, { small: true }))
-          : null,
-      )
+      return h('div', {
+        ref: holderRef, className: 'bs-pdf-page', 'data-page-number': pageNumber,
+        style: { width: pageWidth, height: Math.round(pageWidth * aspect) },
+      },
+      h('canvas', {
+        ref: canvasRef, className: 'bs-pdf-canvas', style: { opacity: state === 'ready' ? 1 : 0 },
+        'aria-label': t('pageLabel', { number: pageNumber }),
+      }),
+      state !== 'ready' && h('div', { className: 'bs-pdf-placeholder' },
+        state === 'error' ? t('pageFailed') : h(Spinner, { small: true })))
     }
-
-    const PDF_COLOR_MODES = { auto: true, original: true }
 
     function PdfReader({ t, book, readerTheme, setReaderTheme, onBack }) {
       const [settingsOpen, setSettingsOpen] = useState(false)
-      const [pdfColors, setPdfColors] = useAppearance('pdfColors', PDF_COLOR_MODES)
+      const [pdfColors, setPdfColors] = useState('original')
       const tick = useThemeTick()
       const scheme = useMemo(() => readingPalette(readerTheme).scheme, [readerTheme, tick])
       // Composite on screen only, leaving PDF.js canvases and zoom untouched.
       const tint = pdfColors === 'original' || readerTheme === 'white' ? undefined : scheme
       const base = useMemo(() => transportBase(), [])
       const readerState = useReaderState(base, book)
+      const [firstRendered, setFirstRendered] = useState(false)
       const [status, setStatus] = useState('loading')
       const [error, setError] = useState('')
       const [pdfDocument, setPdfDocument] = useState(null)
       const [width, setWidth] = useState(0)
       const [height, setHeight] = useState(0)
       const [zoom, setZoom] = useState(1)
-      const [fitMode, setFitMode] = useState('width')
+      const [fitMode, setFitMode] = useState('auto')
       const [viewMode, setViewMode] = useState('continuous')
-      const [pageAspect, setPageAspect] = useState(0)
+      const ratios = useRef(new Map())
+      const [sizesVersion, setSizesVersion] = useState(0)
       const [currentPage, setCurrentPage] = useState(1)
       const [attempt, setAttempt] = useState(0)
       const [bookmarksOpen, setBookmarksOpen] = useState(false)
       const scrollRef = useRef(null)
-      const observerRef = useRef(null)
       const frameRef = useRef(0)
       const currentPageRef = useRef(1)
       const pdfDocumentRef = useRef(null)
@@ -5683,7 +5584,8 @@ sup,sub{line-height:0}
         const target = node.querySelector(`[data-page-number="${safePage}"]`)
         if (target !== null) {
           const top = target.getBoundingClientRect().top - node.getBoundingClientRect().top + node.scrollTop
-          node.scrollTop = Math.max(0, top - 20)
+          node.scrollTop = Math.max(0, top - (node.clientWidth < 600 ? 10 : 18))
+          node.scrollLeft = (node.scrollWidth - node.clientWidth) / 2
         }
         currentPageRef.current = safePage
         setCurrentPage(safePage)
@@ -5722,7 +5624,7 @@ sup,sub{line-height:0}
         setError('')
         setPdfDocument(null)
         setCurrentPage(1)
-        setPageAspect(0)
+        setFirstRendered(false)
         ;(async () => {
           try {
             const [pdfjsModule, source] = await Promise.all([
@@ -5749,6 +5651,7 @@ sup,sub{line-height:0}
             if (cancelled) return
             const storedSettings = readerState.stateRef.current && readerState.stateRef.current.settings
             if (storedSettings && typeof storedSettings === 'object') {
+              if (storedSettings.pdfColors === 'auto') setPdfColors('auto')
               if (storedSettings.pdfFit === 'page' || storedSettings.pdfFit === 'width' || storedSettings.pdfFit === 'custom') {
                 setFitMode(storedSettings.pdfFit)
               }
@@ -5763,6 +5666,13 @@ sup,sub{line-height:0}
             const savedPage =
               saved && saved.format === 'pdf' && Number.isInteger(saved.page) ? Math.min(document.numPages, Math.max(1, saved.page)) : 1
             restoringRef.current = true
+            ratios.current.clear()
+            try {
+              const first = await document.getPage(savedPage)
+              const viewport = first.getViewport({ scale: 1 })
+              ratios.current.set(savedPage, viewport.height / viewport.width)
+            } catch { /* PdfPage shows an inline error for an unreadable page. */ }
+            if (cancelled) return
             currentPageRef.current = savedPage
             setCurrentPage(savedPage)
             pdfDocumentRef.current = document
@@ -5783,73 +5693,89 @@ sup,sub{line-height:0}
       )
 
       useEffect(() => {
-        if (status !== 'ready' || pdfDocument === null) return undefined
-        let cancelled = false
-        ;(async () => {
-          try {
-            const page = await pdfDocument.getPage(currentPage)
-            if (cancelled) return
-            const viewport = page.getViewport({ scale: 1 })
-            if (viewport.width > 0) setPageAspect(viewport.height / viewport.width)
-          } catch {
-            // Keep the fallback aspect ratio.
-          }
-        })()
-        return () => {
-          cancelled = true
-        }
-      }, [status, pdfDocument, currentPage])
-
-      useEffect(() => {
         if (status !== 'ready' || pdfDocument === null || restoringRef.current) return
         savePdfProgress(currentPage)
       }, [currentPage, status, pdfDocument, savePdfProgress])
 
-      useLayoutEffect(() => {
-        if (status !== 'ready') return undefined
+      const anchor = useRef(null)
+      const dimensions = useRef({ width: 0, height: 0 })
+      const rememberCenter = useCallback(() => {
         const node = scrollRef.current
-        if (node === null) return undefined
-        const measure = () => {
-          const nextWidth = Number(node.clientWidth)
-          const nextHeight = Number(node.clientHeight)
-          setWidth(Number.isFinite(nextWidth) && nextWidth > 0 ? nextWidth : 0)
-          setHeight(Number.isFinite(nextHeight) && nextHeight > 0 ? nextHeight : 0)
+        if (!node || anchor.current || restoringRef.current) return
+        const rect = node.getBoundingClientRect()
+        const x = rect.left + dimensions.current.width / 2
+        const y = rect.top + dimensions.current.height / 2
+        // Use page geometry even when the settings popover covers the center.
+        const pages = node.querySelectorAll('[data-page-number]')
+        let lo = 0, hi = pages.length - 1
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2)
+          if (pages[mid].getBoundingClientRect().bottom < y) lo = mid + 1
+          else hi = mid
         }
-        if (typeof ResizeObserver === 'undefined') {
-          measure()
-          return undefined
+        const page = pages[lo]
+        const box = page?.getBoundingClientRect()
+        if (box?.width && box.height) {
+          anchor.current = { page, x: (x - box.left) / box.width, y: (y - box.top) / box.height }
         }
-        observerRef.current = new ResizeObserver(measure)
-        observerRef.current.observe(node)
-        measure()
-        return () => {
-          if (observerRef.current !== null) {
-            observerRef.current.disconnect()
-            observerRef.current = null
-          }
-        }
-      }, [status])
+      }, [])
+      const onAspect = useCallback((number, aspect) => {
+        if (!Number.isFinite(aspect) || aspect <= 0 || ratios.current.get(number) === aspect) return
+        rememberCenter()
+        ratios.current.set(number, aspect)
+        setSizesVersion(value => value + 1)
+      }, [rememberCenter])
+      const onPaint = useCallback(number => {
+        if (number === currentPageRef.current) setFirstRendered(true)
+      }, [])
 
-      const pageWidth = Number.isFinite(width) && width > 0 ? Math.max(240, width - 48) : 0
-      const aspect = pageAspect > 0 ? pageAspect : 1.414
-      const availablePageHeight = Math.max(120, height - 104)
-      const fitPageZoom = pageWidth > 0 ? Math.max(0.1, Math.min(1, availablePageHeight / (pageWidth * aspect))) : 1
-      const effectiveZoom = fitMode === 'page' ? fitPageZoom : fitMode === 'width' ? 1 : zoom
-      const applyZoomStep = (delta) => {
-        const base = fitMode === 'custom' ? zoom : effectiveZoom
-        const next = Math.min(3, Math.max(0.5, Math.round((base + delta) * 100) / 100))
+      useLayoutEffect(() => {
+        const node = scrollRef.current
+        if (!node || status !== 'ready') return
+        const measure = () => {
+          const { clientWidth, clientHeight } = node
+          if (!clientWidth || !clientHeight) return
+          if (clientWidth === dimensions.current.width && clientHeight === dimensions.current.height) return
+          rememberCenter()
+          setWidth(clientWidth)
+          setHeight(clientHeight)
+        }
+        const observer = new ResizeObserver(measure)
+        observer.observe(node)
+        measure()
+        return () => observer.disconnect()
+      }, [status, rememberCenter])
+
+      // A fractional device pixel rounded up by clientWidth must not create
+      // a horizontal scrollbar on a fitted page.
+      const pageWidth = Math.max(0, width - (width < 600 ? 21 : 49))
+      const pageHeight = Math.max(1, height - (width < 600 ? 20 : 36))
+      const aspectOf = number => ratios.current.get(number) || 1.414
+      const widthOf = number => {
+        if (fitMode === 'custom') return Math.round(pageWidth * zoom)
+        if (fitMode === 'width') return pageWidth
+        if (fitMode === 'auto' && viewMode === 'continuous') return Math.min(pageWidth, 820)
+        return Math.min(pageWidth, Math.floor(pageHeight / aspectOf(number)))
+      }
+      const effectiveZoom = pageWidth ? widthOf(currentPage) / pageWidth : 1
+      const applyZoomStep = delta => {
+        rememberCenter()
+        const next = Math.min(3, Math.max(0.5, Math.round((effectiveZoom + delta) * 100) / 100))
         setZoom(next)
         setFitMode('custom')
         savePdfSettings({ pdfFit: 'custom', pdfZoom: next })
       }
-      const applyFitMode = (mode) => {
+      const applyFitMode = mode => {
+        if (mode === fitMode) return
+        rememberCenter()
         setFitMode(mode)
         savePdfSettings({ pdfFit: mode })
       }
-      const toggleViewMode = () => {
-        const next = viewMode === 'single' ? 'continuous' : 'single'
-        // Inserting preceding pages can emit a scroll before passive effects.
-        // Protect the selected page before changing the DOM.
+      const changeView = next => {
+        if (viewMode === next) return
+        clearTimeout(jumpTimerRef.current)
+        jumpTimerRef.current = 0
+        anchor.current = null
         restoringRef.current = true
         setViewMode(next)
         savePdfSettings({ pdfView: next })
@@ -5857,30 +5783,32 @@ sup,sub{line-height:0}
       const percent = pdfDocument ? Math.min(1, Math.max(0, currentPage / pdfDocument.numPages)) : 0
 
       useLayoutEffect(() => {
-        if (status !== 'ready' || pdfDocument === null) return undefined
-        // Capture once, before layout-generated scroll events can replace it.
-        const target = Math.min(pdfDocument.numPages, Math.max(1, currentPageRef.current))
-        restoringRef.current = true
-        if (frameRef.current !== 0) {
-          cancelAnimationFrame(frameRef.current)
-          frameRef.current = 0
+        const node = scrollRef.current
+        if (!node || !width || !pdfDocument) return
+        dimensions.current = { width, height }
+        const saved = anchor.current
+        anchor.current = null
+        if (saved?.page.isConnected) {
+          const rect = node.getBoundingClientRect()
+          const box = saved.page.getBoundingClientRect()
+          node.scrollLeft += box.left + box.width * saved.x - rect.left - width / 2
+          node.scrollTop += box.top + box.height * saved.y - rect.top - height / 2
         }
-        clearTimeout(jumpTimerRef.current)
-        jumpTimerRef.current = 0
+      }, [width, height, fitMode, zoom, sizesVersion, pdfDocument, viewMode])
+
+      useLayoutEffect(() => {
+        if (status !== 'ready' || !pdfDocument || !width || !restoringRef.current || jumpTimerRef.current) return
+        const target = currentPageRef.current
+        scrollToPage(target)
+        clearTimeout(restoreTimerRef.current)
         restoreTimerRef.current = setTimeout(() => {
           scrollToPage(target)
-          restoreTimerRef.current = setTimeout(() => {
-            restoreTimerRef.current = 0
-            scrollToPage(target)
-            restoringRef.current = false
-            savePdfProgress(target)
-          }, 180)
-        }, 100)
-        return () => {
-          clearTimeout(restoreTimerRef.current)
-          restoreTimerRef.current = 0
-        }
-      }, [effectiveZoom, fitMode, viewMode, width, height, status, pdfDocument, scrollToPage, savePdfProgress])
+          restoringRef.current = false
+          savePdfProgress(target)
+        }, 120)
+        return () => clearTimeout(restoreTimerRef.current)
+      }, [status, pdfDocument, viewMode, width, height, sizesVersion, scrollToPage, savePdfProgress])
+
 
       const onScroll = useCallback(() => {
         if (viewMode === 'single' || restoringRef.current) return
@@ -5939,6 +5867,7 @@ sup,sub{line-height:0}
           const document = pdfDocumentRef.current
           if (document === null) return
           const safePage = Math.min(document.numPages, Math.max(1, page))
+          anchor.current = null
           // A page chosen by the reader supersedes an in-flight layout restore.
           clearTimeout(restoreTimerRef.current)
           restoreTimerRef.current = 0
@@ -6036,21 +5965,6 @@ sup,sub{line-height:0}
           ),
         ),
       )
-      controls.push(
-        h(
-          'button',
-          {
-            key: 'view-mode',
-            type: 'button',
-            className: 'bs-text-button',
-            onClick: toggleViewMode,
-            'aria-pressed': viewMode === 'single',
-            title: t('pdfViewMode'),
-          },
-          viewMode === 'single' ? t('pdfContinuous') : t('pdfSingle'),
-        ),
-      )
-
       controls.push(h('button', {
         key: 'settings', type: 'button', className: 'bs-icon-button',
         'data-panel': 'settings',
@@ -6071,8 +5985,10 @@ sup,sub{line-height:0}
               key: number,
               pdfDocument,
               pageNumber: number,
-              pageWidth,
-              zoom: effectiveZoom,
+              pageWidth: widthOf(number),
+              aspect: aspectOf(number),
+              onAspect,
+              onPaint,
               t,
             }),
           )
@@ -6185,6 +6101,7 @@ sup,sub{line-height:0}
           base,
           book,
           readerTheme,
+          timeReady: status === 'error' || readerState.loadFailed ? null : firstRendered,
           onBack: exitReader,
           readerState,
           controls,
@@ -6222,32 +6139,20 @@ sup,sub{line-height:0}
                 settingsOpen ? h(ReaderSettingsPopover, {
                   t, readerTheme, setReaderTheme, onClose: () => setSettingsOpen(false),
                 },
+                h('div', { className: 'bs-pdf-fit', role: 'group', 'aria-label': t('pdfViewMode') },
+                  ...[['continuous', 'pdfContinuous'], ['single', 'pdfSingle']].map(([mode, label]) =>
+                    h('button', { type: 'button', key: mode, className: 'bs-text-button', title: t(label),
+                      'aria-pressed': viewMode === mode, onClick: () => changeView(mode) }, t(label)))),
                 h('div', { className: 'bs-pdf-fit' },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'bs-text-button',
-                      onClick: () => applyFitMode('width'),
-                      'aria-pressed': fitMode === 'width',
-                      title: t('fitWidth'),
-                    },
-                    t('fitWidth'),
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'bs-text-button',
-                      onClick: () => applyFitMode('page'),
-                      'aria-pressed': fitMode === 'page',
-                      title: t('fitPage'),
-                    },
-                    t('fitPage'),
-                  ),
-                ),
+                  ...[['auto', 'pdfAuto'], ['width', 'fitWidth'], ['page', 'fitPage']].map(([mode, label]) =>
+                    h('button', { type: 'button', key: mode, className: 'bs-text-button', title: t(label),
+                      'aria-pressed': fitMode === mode, onClick: () => applyFitMode(mode) }, t(label)))),
                 h('label', { className: 'bs-setting-toggle' },
-                  h('input', { type: 'checkbox', checked: pdfColors === 'original', onChange: event => setPdfColors(event.target.checked ? 'original' : 'auto') }),
+                  h('input', { type: 'checkbox', checked: pdfColors === 'original', onChange: event => {
+                    const mode = event.target.checked ? 'original' : 'auto'
+                    setPdfColors(mode)
+                    savePdfSettings({ pdfColors: mode })
+                  } }),
                   t('pdfOriginalColors'))) : null,
               ),
       )
@@ -6680,6 +6585,7 @@ sup,sub{line-height:0}
     function EpubReader({ t, book, readerTheme, setReaderTheme, onBack, defaultSettings, discussion, workspaces, discussionWorkspace }) {
       const base = useMemo(() => transportBase(), [])
       const readerState = useReaderState(base, book)
+      const [firstRendered, setFirstRendered] = useState(false)
       const [status, setStatus] = useState('loading')
       const [error, setError] = useState('')
       const [data, setData] = useState(null)
@@ -7413,6 +7319,7 @@ sup,sub{line-height:0}
         clearDisplayedHighlights()
         paintFrame(documentNode, settingsRef.current, paletteRef.current)
         clientLib('epub-pagination').wrapTables(documentNode)
+        setFirstRendered(true)
         displayedChapterRef.current = { document: documentNode, chapter: chapterRef.current }
         // Paint the chapter's annotations before the first sentence arrives.
         repaintHighlights(documentNode)
@@ -8166,6 +8073,7 @@ sup,sub{line-height:0}
           base,
           book,
           readerTheme,
+          timeReady: status === 'error' || readerState.loadFailed ? null : firstRendered,
           onBack: exitReader,
           readerState,
           navigationToggle,
@@ -8702,7 +8610,7 @@ sup,sub{line-height:0}
       return { open, close, triggerProps, menu }
     }
 
-    function BookActions({ t, book, row, onRename, onEditTags, onGenerateAudio, onAskDelete }) {
+    function BookActions({ t, book, row, onRename, onEditTags, onShowTime, onGenerateAudio, onAskDelete }) {
       const { open, close, triggerProps, menu } = useShelfMenu()
       const item = (label, icon, action) => h('button', {
         type: 'button', role: 'menuitem', className: label === 'delete' ? 'bs-row-menu-danger' : undefined,
@@ -8716,6 +8624,7 @@ sup,sub{line-height:0}
         open && h('div', { className: row ? 'bs-row-menu' : 'bs-cover-menu', ref: menu, onKeyDown: menuNavigation, role: 'menu', 'aria-label': t('more') },
           item('rename', svgIcon(16, h('path', { d: 'M4 16 16.7 3.3a2.6 2.6 0 0 1 3.7 3.7L7.7 19.7 3 21zM14.5 5.5l3.7 3.7M12 21h9' })), book => onRename(book, 'title')),
           item('bookTags', h(TagIcon, { size: 16 }), onEditTags),
+          item('readingTime', h(ClockIcon), onShowTime),
           item('audiobookMenu', h(SpeechIcon, { size: 16 }), onGenerateAudio),
           h('div', { role: 'separator' }),
           item('delete', h(TrashIcon, { size: 16 }), onAskDelete),
@@ -9237,7 +9146,7 @@ sup,sub{line-height:0}
           try {
             const capabilities = await requestJson(base, '/tts/capabilities')
             const available = (capabilities.providers || []).filter(item =>
-              item.available !== false && item.id !== 'local' && (item.id !== 'moss' || item.configured))
+              item.available !== false && item.id !== 'local')
             if (cancelled) return
             const settings = capabilities.settings || {}
             const selected = available.find(item => item.id === settings.provider)
@@ -9454,7 +9363,7 @@ sup,sub{line-height:0}
                             onChange: event => { void replan(provider, event.target.value, speed) },
                           }, voiceOptions.length
                             ? voiceOptions.map(item => h('option', { key: item.id, value: item.id },
-                                provider === 'moss' ? t('moss' + item.id) : item.label || item.name || item.id))
+                                item.label || item.name || item.id))
                             : h('option', { value: '' }, t('audiobookDefaultVoice')))),
                     h('label', { className: 'bs-tts-field' },
                       h('span', null, t('ttsSpeed')),
@@ -9530,7 +9439,7 @@ sup,sub{line-height:0}
       return book.format === 'epub' && !book.cover && (Number(book.bytes) || 0) < 48 * 1024 * 1024 ? book.id : undefined
     }
 
-    function BookCard({ book, base = '', t, onOpen, onDelete, confirming, deleting, onAskDelete, onCancelDelete, onRename, onEditTags, onGenerateAudio }) {
+    function BookCard({ book, base = '', t, onOpen, onDelete, confirming, deleting, onAskDelete, onCancelDelete, onRename, onEditTags, onShowTime, onGenerateAudio }) {
       // The Host sends the effective status (manual override or progress). The
       // card label must follow it, or a manual "finished" would still print the
       // percent-derived "continue reading".
@@ -9619,7 +9528,7 @@ sup,sub{line-height:0}
                 },
                 h(TrashIcon),
               ),
-          !confirming && h(BookActions, { t, book, onRename, onEditTags, onGenerateAudio, onAskDelete }),
+          !confirming && h(BookActions, { t, book, onRename, onEditTags, onShowTime, onGenerateAudio, onAskDelete }),
         ),
         h(
           'div',
@@ -9627,8 +9536,8 @@ sup,sub{line-height:0}
           h('div', { className: 'bs-book-title', title }, title),
           h(
             'div',
-            { className: 'bs-book-sub', title: subtitle },
-            subtitle,
+            { className: 'bs-book-sub', title: subtitle.text },
+            subtitle.content,
           ),
           status === 'reading'
             ? h(
@@ -9648,7 +9557,7 @@ sup,sub{line-height:0}
       )
     }
 
-    function BookRow({ book, base = '', t, onOpen, onDelete, confirming, deleting, onAskDelete, onCancelDelete, onRename, onEditTags, onGenerateAudio }) {
+    function BookRow({ book, base = '', t, onOpen, onDelete, confirming, deleting, onAskDelete, onCancelDelete, onRename, onEditTags, onShowTime, onGenerateAudio }) {
       const percent = bookPercent(book)
       const status = bookStatus(book)
       const subtitle = shelfSubtitle(book, t)
@@ -9712,8 +9621,8 @@ sup,sub{line-height:0}
             h('span', { className: 'bs-row-title', title }, title),
             h(
               'span',
-              { className: 'bs-row-sub', title: subtitle },
-              subtitle,
+              { className: 'bs-row-sub', title: subtitle.text },
+              subtitle.content,
             ),
             status === 'reading'
               ? h(
@@ -9734,7 +9643,7 @@ sup,sub{line-height:0}
         h(
           'div',
           { className: 'bs-row-actions' },
-          h(BookActions, { t, book, row: true, onRename, onEditTags, onGenerateAudio, onAskDelete }),
+          h(BookActions, { t, book, row: true, onRename, onEditTags, onShowTime, onGenerateAudio, onAskDelete }),
         ),
       )
     }
@@ -9744,6 +9653,7 @@ sup,sub{line-height:0}
       const authorOf = (book) => String(book && book.author ? book.author : '').trim()
       const compareTitle = (left, right) => titleOf(left).localeCompare(titleOf(right), undefined, { numeric: true, sensitivity: 'base' })
       return list.slice().sort((left, right) => {
+        if (mode === 'time') return (right.readingTime?.totalMs || 0) - (left.readingTime?.totalMs || 0) || compareTitle(left, right)
         if (mode === 'read') {
           const leftRead = Number(left.progress && left.progress.updatedAt) || 0
           const rightRead = Number(right.progress && right.progress.updatedAt) || 0
@@ -9858,7 +9768,7 @@ sup,sub{line-height:0}
               : h('p', { className: 'bs-tag-empty' }, t('noTagMatches')))))
     }
 
-    function TagDialog({ t, title, subtitle, tagCount, onClose, busy, onEscape, children }) {
+    function ShelfDialog({ t, title, subtitle, tagCount, onClose, busy, onEscape, children, time }) {
       const dialog = useRef(null)
       useLayoutEffect(() => {
         const previous = document.activeElement
@@ -9872,13 +9782,13 @@ sup,sub{line-height:0}
           event.stopPropagation()
           if (!busy) (onEscape || onClose)()
         }
-        window.addEventListener('keydown', escape)
-        return () => window.removeEventListener('keydown', escape)
-      }, [busy, onClose, onEscape])
+        window.addEventListener('keydown', escape, Boolean(time))
+        return () => window.removeEventListener('keydown', escape, Boolean(time))
+      }, [busy, onClose, onEscape, time])
       return h(React.Fragment, null,
         h('div', { className: 'bs-apple-backdrop', onClick: busy ? undefined : onClose }),
         h('div', { ref: dialog, tabIndex: -1, className: 'bs-apple-dialog bs-tag-dialog bs-tag-window',
-          'data-many': tagCount >= 8,
+          'data-many': tagCount >= 8, 'data-time': time,
           role: 'dialog', 'aria-modal': true, 'aria-label': title, onKeyDown: containTab },
           h('header', { className: 'bs-apple-head' },
             h('div', { className: 'bs-apple-heading' },
@@ -9945,7 +9855,7 @@ sup,sub{line-height:0}
       }
       const choices = [['auto', t('statusAuto')], ...STATUS_CATEGORIES.map(value => [value, t(STATUS_LABEL_KEYS[value])])]
       const visible = tags.filter(tag => (!onlySelected || selected.has(tag.id)) && tagMatches(tag.name, query))
-      return h(TagDialog, { t, tagCount: tags.length, title: t('bookTagsTitle'), subtitle: book.title || t('untitled'), onClose, busy },
+      return h(ShelfDialog, { t, tagCount: tags.length, title: t('bookTagsTitle'), subtitle: book.title || t('untitled'), onClose, busy },
         h('form', { className: 'bs-tag-form', onSubmit: event => {
           event.preventDefault()
           if (!busy) onSave({ status: status === 'auto' ? null : status, tags: Array.from(selected) })
@@ -10046,7 +9956,7 @@ sup,sub{line-height:0}
                       onClick: () => { cancel(); setConfirm(tag.id) }, title: t('deleteTag'), 'aria-label': t('deleteTag') },
                       h(TrashIcon, { size: 16 })))))
       }
-      return h(TagDialog, { t, tagCount: tags.length, title: t('manageTags'), subtitle: t('tagCount', { count: tags.length }), busy,
+      return h(ShelfDialog, { t, tagCount: tags.length, title: t('manageTags'), subtitle: t('tagCount', { count: tags.length }), busy,
         onClose, onEscape: edit || confirm ? cancel : null },
         tags.length > 0 && h('div', { className: 'bs-tag-tools' },
           h(TagSearch, { t, value: query, readOnly: busy, onChange: value => { cancel(); setQuery(value) } })),
@@ -10321,6 +10231,7 @@ sup,sub{line-height:0}
       const [finishSaving, setFinishSaving] = useState(false)
       const [finishError, setFinishError] = useState('')
       const [tagTarget, setTagTarget] = useState(null)
+      const [timeBook, setTimeBook] = useState(null)
       const [audioBook, setAudioBook] = useState(null)
       const [settingsInitialTab, setSettingsInitialTab] = useState('reading')
       const [tagSaving, setTagSaving] = useState(false)
@@ -10423,6 +10334,7 @@ sup,sub{line-height:0}
           // write so the refreshed list already reflects where reading stopped.
           const pending = stateWrites.get(resourceUrl(base, `${API_ROOT}/books/${book.id}/state`))
           if (pending) await pending.catch(() => undefined)
+          await timeWrites.get(book.id)
           setReload((value) => value + 1)
           if (typeof percent === 'number' && percent >= FINISHED_PERCENT && book.status !== 'finished') {
             setFinishError('')
@@ -10594,7 +10506,7 @@ sup,sub{line-height:0}
         let cancelled = false
         setLoading(true)
         setError('')
-        requestJson(base, '/books')
+        Promise.all([...timeWrites.values()]).then(() => requestJson(base, '/books'))
           .then((payload) => {
             if (cancelled) return
             setBooks(Array.isArray(payload && payload.books) ? payload.books : [])
@@ -10970,6 +10882,7 @@ sup,sub{line-height:0}
         onCancelDelete: () => setDeleteTarget(null),
         onRename: openRename,
         onEditTags: openBookTags,
+        onShowTime: setTimeBook,
         onGenerateAudio: (value) => setAudioBook(value),
         confirming: deleteTarget !== null && deleteTarget.id === book.id,
         deleting: deleting && deleteTarget !== null && deleteTarget.id === book.id,
@@ -11147,6 +11060,7 @@ sup,sub{line-height:0}
                   },
                   h('option', { value: 'added' }, t('sortAdded')),
                   h('option', { value: 'read' }, t('sortRead')),
+                  h('option', { value: 'time' }, t('readingTime')),
                   h('option', { value: 'title' }, t('sortTitle')),
                   h('option', { value: 'author' }, t('sortAuthor')),
                 ),
@@ -11343,6 +11257,7 @@ sup,sub{line-height:0}
               onCreateTag: createTag,
             })
           : null,
+        timeBook && h(TimeDialog, { t, book: timeBook, onClose: () => setTimeBook(null) }),
         audioBook !== null
           ? h(AudiobookDialog, {
               t,
@@ -11502,7 +11417,6 @@ sup,sub{line-height:0}
     function LocalSpeechConfigPage(props) {
       const t = props.t
       const summaryView = props.view === 'summary'
-      const [offline, setOffline] = useState(null)
       const base = useMemo(() => transportBase(), [])
       const lib = useClientLib(base, 'tts-local-form')
       const localClient = useMemo(
@@ -11535,7 +11449,6 @@ sup,sub{line-height:0}
         localClient.load({ probe: true })
           .then((result) => {
             if (cancelled) return
-            setOffline(result.capabilities)
             setStored(result.form)
             setDraft(result.form)
             setCapabilities(localCapabilitiesOf(result.capabilities))
@@ -11622,12 +11535,6 @@ sup,sub{line-height:0}
             className: 'bs-cfg-summary',
             'data-kind': pending ? 'checking' : 'unreachable',
           }, pending ? t('localStatusChecking') : t('localStatusUnreachable'))
-        }
-        if (offline?.settings?.provider === 'moss') return h('span', {
-          className: 'bs-cfg-summary', 'data-kind': 'ready',
-        }, t('voiceMoss') + ' · ' + offline.settings.moss.voice)
-        if (!stored.baseUrl && offline?.providers?.some(p => p.id === 'moss' && p.available)) {
-          return h('span', { className: 'bs-cfg-summary' }, t('voiceMoss') + ' · ' + t('voiceAdvancedServer'))
         }
         const info = status === null ? lib.describeLocalStatus({ settings: stored }) : status
         const presetKey = lib.presetLabelKey(stored.preset) || 'localPresetCustom'
@@ -11739,14 +11646,8 @@ sup,sub{line-height:0}
         if (notice !== '') content.push(h('p', { key: 'notice', className: 'bs-cfg-notice', role: 'status' }, notice))
       }
       return h('div', { className: 'bs-cfg', 'aria-busy': saving || loading ? 'true' : 'false' },
-        h('style', { key: 'style' }, CONFIG_PAGE_CSS + MOSS_CSS),
-        offline?.providers?.some(p => p.id === 'moss' && p.available) && h(MossPanel, {
-          key: 'moss', base, t, standalone: true, provider: offline.providers.find(p => p.id === 'moss'),
-          initialVoice: offline.settings.moss?.voice,
-          onRefresh: async () => setOffline(await requestJson(base, '/tts/capabilities')),
-        }),
-        h('details', { className: 'bs-moss-advanced', open: Boolean(stored?.baseUrl) && offline?.settings?.provider !== 'moss' },
-          h('summary', null, t('voiceAdvancedServer')), h('div', null, content)),
+        h('style', { key: 'style' }, CONFIG_PAGE_CSS),
+        content,
       )
     }
 

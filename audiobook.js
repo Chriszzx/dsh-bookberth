@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path'
 import { readWav, stripMp3Tags, wavHeader } from './assets/lib/audiobook-audio.mjs'
 import {
   AUDIOBOOK_LIMITS,
+  AUDIOBOOK_PROVIDERS,
   AudiobookError,
   estimateAudiobook,
   sanitizeAudiobookProvider,
@@ -79,6 +80,10 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
   }
 
   async function writePlan(id, { text, voice, speed, provider }) {
+    // A stale client must never silently switch a local render to a paid provider.
+    if (provider && !AUDIOBOOK_PROVIDERS.includes(provider)) {
+      throw new AudiobookError(400, '该语音服务不可用，请重新选择朗读方式')
+    }
     const chosenProvider = sanitizeAudiobookProvider(provider)
     let normalized = typeof text === 'string' ? normalizeSpeakText(text) : ''
     if (normalized === '') normalized = (await readSource(id)) || ''
@@ -229,6 +234,9 @@ export function createAudiobookService({ rootDir, tts, logger = console } = {}) 
       throw new AudiobookError(409, '整书语音估算已变更，请重新打开并确认估算')
     }
     if (existing?.meta?.planId === planId) return jobState(id)
+    if (planValue.provider && !AUDIOBOOK_PROVIDERS.includes(planValue.provider)) {
+      throw new AudiobookError(409, '该语音服务不可用，请重新打开并确认估算')
+    }
     const sentences = splitSentences(source)
     if (sentences.length === 0) throw new AudiobookError(400, '没有可朗读的文字')
     if (sentences.length > AUDIOBOOK_LIMITS.maxSentences) throw new AudiobookError(413, '整书语音句子过多')

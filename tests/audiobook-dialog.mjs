@@ -195,7 +195,7 @@ try {
     const fields=dialog().querySelectorAll('.bs-pref-group .bs-tts-field select');
     check([...fields].map(field=>field.value).join(',')==='deepseek,tide,1.25','saved speech preferences');
     check(fields[0].querySelectorAll('optgroup').length>=2,'speech provider groups');
-    check(!dialog().querySelector('.bs-moss-shortcut'),'no promotional shortcut');
+    check(![...fields[0].options].some(item=>item.value==='moss'),'removed provider is absent');
     return {
       sentences:value('audiobookSentences'),
       characters:value('audiobookCharacters'),

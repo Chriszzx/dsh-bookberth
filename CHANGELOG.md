@@ -2,6 +2,15 @@
 
 ## Unreleased / 未发布
 
+## [0.7.5]
+
+- 打开 EPUB 或 PDF 后自动累计阅读时长，挂机和最小化也计时。点书内进度查看本次、最近两周和累计时长，书架支持按时长排序。\
+  Track time in each EPUB and PDF, including idle and minimized windows. Open the progress indicator for session, two-week and lifetime totals, or sort the shelf by reading time.
+- PDF 连续模式限制正文宽度，单页模式自动居中。缩放时保留阅读位置，翻页方式、适配和原色选项集中在阅读设置中，按书保存。\
+  PDFs now use a bounded continuous view or centered single pages. Zoom keeps the current position. Layout, sizing and original colors are saved per book in reading settings.
+- 移除内置 MOSS 模型及下载入口。在 macOS 和 Windows 上，原先使用 MOSS 的书架会改用系统语音并按书籍语言选声。已生成的有声书和已下载的模型文件会保留。\
+  Removed the built-in MOSS integration and installer. On macOS and Windows, previous MOSS users switch to system speech with automatic voice selection. Existing audiobooks and downloaded model files are preserved.
+
 ## [0.7.4]
 
 - macOS 和 Windows 支持一键下载并启用 MOSS 离线朗读，提供六种中文音色。支持 ModelScope 和 Hugging Face、暂停续传和换源。朗读设置按本机、在线和高级选项分组。\

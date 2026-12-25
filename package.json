@@ -1,6 +1,6 @@
 {
   "name": "dsh-bookberth",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "description": "A local PDF and EPUB bookshelf for the DSH Web GUI with built-in readers and a shelf-owned Books sidebar.",
   "type": "module",
   "icon": "icon.svg",

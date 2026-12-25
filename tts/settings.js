@@ -6,17 +6,7 @@ import { PRESETS } from '../assets/lib/tts-local-form.mjs'
 // audio cache in cache.js and the composition root in service.js; tts.js
 // re-exports the public surface.
 
-export const TTS_PROVIDERS = Object.freeze(['macos', 'windows', 'edge', 'deepseek', 'openai', 'local', 'moss'])
-
-export const MOSS_VOICES = [
-  ['Lingyu', '女声 · 深夜电台'], ['Weiguo', '男声 · 说书'],
-  ['Xiaoyu', '女声 · 小雨'], ['Junhao', '男声 · 俊豪'],
-  ['Yuewen', '女声 · 悦文'], ['Zhiming', '男声 · 京味闲聊'],
-].map(([id, label]) => ({ id, name: id, label: id + ' · ' + label, lang: 'zh-CN' }))
-
-export function mossVoice(id) {
-  return MOSS_VOICES.some(item => item.id === id) ? id : 'Lingyu'
-}
+export const TTS_PROVIDERS = Object.freeze(['macos', 'windows', 'edge', 'deepseek', 'openai', 'local'])
 
 export const TTS_LIMITS = Object.freeze({
   maxTextChars: 1000,
@@ -129,14 +119,15 @@ export function sanitizeTtsSettings(value) {
   // Old versions filled an unused API form even when no endpoint existed.
   // Match only that exact legacy pair. Keep real endpoints and custom drafts.
   const unusedExample = !openai.baseUrl && openai.model === 'FunAudioLLM/CosyVoice2-0.5B' && openai.voice === 'anna'
-  const provider = TTS_PROVIDERS.includes(source.provider) ? source.provider : DEFAULT_SETTINGS.provider
+  // Retired providers can leave a voice ID that no system voice understands.
+  const retired = Boolean(source.provider) && !TTS_PROVIDERS.includes(source.provider)
+  const provider = retired || !source.provider ? DEFAULT_SETTINGS.provider : source.provider
   return {
     provider,
-    voice: cleanText(source.voice, TTS_LIMITS.maxVoiceLength),
+    voice: retired ? '' : cleanText(source.voice, TTS_LIMITS.maxVoiceLength),
     speed: Math.round(clampNumber(source.speed, 0.5, 2, DEFAULT_SETTINGS.speed) * 100) / 100,
     autoPageTurn: source.autoPageTurn !== false,
-    autoVoice: source.autoVoice !== false,
-    moss: { voice: mossVoice(source.moss?.voice) },
+    autoVoice: retired || source.autoVoice !== false,
     deepseek: {
       voice: DEEPSEEK_VOICES.some((voice) => voice.id === deepseek.voice) ? deepseek.voice : 'stella',
     },

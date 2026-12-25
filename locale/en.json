@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Bookshelf",
-    "description": "Import, read, annotate and discuss PDFs and EPUBs in the Bookshelf sidebar. Download MOSS for offline reading, use system voices or connect an online service.",
+    "description": "Import, read, annotate and discuss PDFs and EPUBs in the Bookshelf sidebar. Use a system voice, an online service or your own speech server.",
     "detail": "docs/DETAIL.md"
   }
 }

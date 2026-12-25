@@ -196,7 +196,7 @@ try {
       check(document.activeElement===items[0],'focus enters menu');
       key(items[0],'ArrowUp');
       check(document.activeElement===items.at(-1),'up wraps to last item');
-      if(selector==='.bs-more')check(items.map(i=>i.textContent).join(',')==='rename,bookTags,audiobookMenu,delete','cover menu matches rows');
+      if(selector==='.bs-more')check(items.map(i=>i.textContent).join(',')==='rename,bookTags,readingTime,audiobookMenu,delete','cover menu matches rows');
       key(items.at(-1),'Escape');
       await until(()=>!document.querySelector('[role=menu]'));
       check(document.activeElement===trigger,'Escape restores trigger focus');
@@ -245,7 +245,7 @@ try {
   // Opening a row returns to the list arrangement, and row actions work.
   assert.equal(await evaluate(`(async()=>{
     openRow('Beta');
-    await until(()=>document.querySelector('.bs-reader'));
+    await until(()=>document.querySelector('.bs-epub-frame')?.contentDocument?.body?.childElementCount);
     document.querySelector('.bs-reader-bar .bs-icon-button').click();
     await until(()=>document.querySelectorAll('.bs-row').length===4);
     // This fixture fits on one page, so returning can offer to mark it finished.
@@ -255,7 +255,16 @@ try {
     openRowMenu('Beta');
     await until(()=>document.querySelector('.bs-row-menu'));
     const items=[...document.querySelectorAll('.bs-row-menu button')].map(node=>node.textContent);
-    check(items.join(',')==='rename,bookTags,audiobookMenu,delete','row menu items');
+    check(items.join(',')==='rename,bookTags,readingTime,audiobookMenu,delete','row menu items');
+    menuItem('readingTime').click();
+    await until(()=>document.querySelector('.bs-time'));
+    check(document.querySelector('.bs-time').textContent.includes('timeLessMinute'),'short session on shelf');
+    document.querySelector('[aria-label="readingTime"] button[title="dismiss"]').click();
+    await until(()=>!document.querySelector('.bs-time'));
+    setSelect(document.querySelector('.bs-sort-select'),'time');
+    await until(()=>titles()[0]==='Beta');
+    openRowMenu('Beta');
+    await until(()=>document.querySelector('.bs-row-menu'));
     menuItem('bookTags').click();
     await until(()=>document.querySelector('.bs-tag-dialog'));
     document.querySelector('.bs-tag-dialog [aria-label="dismiss"]').click();
@@ -343,7 +352,7 @@ try {
         book.querySelector('.bs-book-sub,.bs-row-sub').textContent, !!book.querySelector('[role="progressbar"]'),
         !!book.querySelector('.bs-cover-format,.bs-row-format')]
     })()`)
-    assert.deepEqual(actual, ['Beta.epub', 'statusUnread · unnamedAuthor', false, false])
+    assert.deepEqual(actual, ['Beta.epub', 'statusUnread · timeLessMinute · unnamedAuthor', false, false])
   }
   const listed = await (await fetch(`${api}/books`)).json()
   assert.equal(listed.books.length, 3)
