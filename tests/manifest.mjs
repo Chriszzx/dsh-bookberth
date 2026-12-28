@@ -16,10 +16,9 @@ test('package declares a public, installable DSH bundle', async () => {
   assert.equal(manifest.dsh.manifestVersion, 1)
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
   assert.deepEqual(manifest.dsh.bundle.platforms, manifest.os)
-  // DSH 0.3.x must stay inside the declared range while 0.2.x keeps working;
-  // the upper bound also excludes the 0.4.0 prerelease line.
-  assert.match(manifest.engines.dsh, /0\.2\.0-rc\.2/)
-  assert.match(manifest.engines.dsh, /<0\.4\.0-0/)
+  // 0.7.6 targets DSH 0.4.x only; the caret range includes 0.4 prereleases from
+  // rc.1 and stops before 0.5.0.
+  assert.equal(manifest.engines.dsh, '^0.4.0-rc.1')
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
 
   // Release process: the newest CHANGELOG section and package.json version move

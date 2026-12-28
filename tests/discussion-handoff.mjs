@@ -87,7 +87,9 @@ window.wait=ms=>new Promise(r=>setTimeout(r,ms));
 window.until=async(fn)=>{const start=Date.now();while(Date.now()-start<15000){if(fn())return;await wait(40)}throw Error('Timed out: '+fn)};
 window.ready=async()=>{
  const shelfPlugin=defs['dsh-bookberth'].factory(id=>{if(id==='react')return React;throw Error(id)});
- if(!shelfPlugin.inject?.includes('remote.session'))throw Error('bookshelf client must inject remote.session');
+ if(!shelfPlugin.inject?.includes('remote:session'))throw Error('bookshelf client must inject remote:session');
+ if(!shelfPlugin.inject?.includes('remote:commands'))throw Error('bookshelf client must inject remote:commands');
+ if(shelfPlugin.inject?.some(name=>/^remote\\./.test(name)))throw Error('bookshelf client must use the 0.4 colon service keys');
  shelfPlugin.apply(shelfCtx);
  showShelf();
  await until(()=>document.querySelector('.bs-cover'));

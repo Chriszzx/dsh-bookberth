@@ -2,6 +2,13 @@
 
 ## Unreleased / 未发布
 
+## [0.7.6]
+
+- 适配 DSH 0.4.0-rc.1：DSH 范围改为 `^0.4.0-rc.1`，只支持 0.4.x，不再兼容 0.2.x 与 0.3.x（请留在 0.7.5）。已在 DSH 0.4.0-rc.1 上确认 Host 行、书架入口、插件详情页、页面讨论与右栏快照正常加载。\
+  Support DSH 0.4.0-rc.1: the DSH range is now `^0.4.0-rc.1`, so this release targets 0.4.x only and no longer supports 0.2.x or 0.3.x (stay on 0.7.5 for those). Verified on DSH 0.4.0-rc.1 that the Host row, shelf entry, plugin detail page, page discussion and right-sidebar snapshot load.
+- 客户端改用 DSH 0.4 的 `remote:commands` 与 `remote:session` 关联服务键，移除旧的 `remote.<namespace>` 声明，页面讨论沿用新的 `remote:<namespace>` 通道。\
+  The client now uses DSH 0.4's `remote:commands` and `remote:session` associated service keys and drops the old `remote.<namespace>` declarations; page discussions use the new `remote:<namespace>` services.
+
 ## [0.7.5]
 
 - 打开 EPUB 或 PDF 后自动累计阅读时长，挂机和最小化也计时。点书内进度查看本次、最近两周和累计时长，书架支持按时长排序。\

@@ -24,14 +24,15 @@ node scripts/run-checks.mjs all
 
 ## DSH 兼容性
 
-`engines.dsh` 声明 `>=0.2.0-rc.2 <0.4.0-0`，同一份构建同时支持 0.2.x 与 0.3.x 两条线。0.3.x 与 0.2.x 的差异及对应处理：
+`engines.dsh` 声明 `^0.4.0-rc.1`，只支持 DSH 0.4.x；0.2.x 与 0.3.x 由 0.7.5 及更早版本支持，不再回退兼容。0.4.x 与旧版本的主要差异及对应处理：
 
-- 客户端插件运行在 React 19（0.2.x 是 React 18）。插件从浏览器模块表取 React，不使用 React 19 移除的 API，所以 `client.js` 无需分叉；改客户端后两条线都需刷新页面验证。
+- 客户端插件运行在 React 19。插件从浏览器模块表取 React，不使用 React 19 移除的 API；改客户端后需刷新页面验证。
 - WebServer 路由默认 `auth: 'required'`，并在调用处理器前完成准入，把已准入的 Peer 作为第三个参数传入。`host/routes.js` 优先使用该 Peer，只有旧载体才回退到 `connection.admit(request)`。
-- `ctx.sessionProjections.register` 返回一个既可作为清理函数、又可等待的注册；读取应使用它解析出的 `ProjectionHandle.stateOf(session)`，注册级 `stateOf(session, key)` 在 0.3.x 已弃用。`index.js` 自行取 handle，controller 在 handle 未就绪或旧版本上回退到注册表读取。
-- DSH 0.3.x 要求 Node `>=24.22.3`；插件自身的测试仍可在 Node 22 上运行。
+- `ctx.sessionProjections.register` 返回一个既可作为清理函数、又可等待的注册；读取应使用它解析出的 `ProjectionHandle.stateOf(session)`，注册级 `stateOf(session, key)` 已弃用。`index.js` 自行取 handle，controller 在 handle 未就绪时回退到注册表读取。
+- DSH 0.4.x 将 Cordis 关联服务键从 `remote.<namespace>` 改为 `remote:<namespace>`。`client.js` 的 `inject` 直接声明 `'remote:commands'` 与 `'remote:session'`，通过 `ctx.remote.commands` / `ctx.remote.session` 使用它们；新增关联服务键时沿用冒号写法。
+- DSH 0.4.0-rc.1 要求 Node `^24.22.3 || >=26.13.1`；插件自身的测试仍可在 Node 22 上运行。
 
-在 DSH 0.3.x 做真实加载验收时，除自动化测试外，用 `cordis_inspect` 确认 `main` 与 `sidebar.panellist` 槽位存在 `bookshelf` occupant、`include:ui-bookshelf` 行处于 active，再打开书架和样书验证导入、阅读与标注。
+在 DSH 0.4.0-rc.1 做真实加载验收时，除自动化测试外，用 `cordis_inspect` 确认 `main` 与 `sidebar.panellist` 槽位存在 `bookshelf` occupant、`include:ui-bookshelf` 行处于 active，再打开书架和样书验证导入、阅读与标注。
 
 ## 验收
 

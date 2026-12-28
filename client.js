@@ -11830,7 +11830,7 @@ sup,sub{line-height:0}
     // the right-sidebar surface.
 
     return {
-      inject: ['slots', 'locale', 'remote', 'remote.commands', 'remote.session', 'uiWorkspace', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation'],
+      inject: ['slots', 'locale', 'remote', 'remote:commands', 'remote:session', 'uiWorkspace', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation'],
       apply(ctx) {
         // Register the inline shelf dictionary synchronously for the first paint;
         // register() rejects a second dictionary for the same namespace+locale, so

@@ -6,7 +6,7 @@ DeepSeek Harness Web GUI 的本地 PDF / EPUB 书架与阅读器，将阅读、�
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-lightgrey)
-![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.0--rc.2%20%3C0.4.0--0-4f46e5)
+![DSH](https://img.shields.io/badge/DSH-%5E0.4.0--rc.1-4f46e5)
 ![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.0-339933)
 
 ![0.6.4 cover view showing unread, in-progress and finished books / 0.6.4 书架与阅读状态](docs/images/shelf.png)
@@ -37,12 +37,12 @@ See the [gallery](docs/GALLERY.md) for more screenshots.
 
 ## Install / 安装
 
-Requires DSH `>=0.2.0-rc.2 <0.4.0-0` and Node `^22.19.0 || >=24.0.0` on macOS or Windows. DSH 0.3.x runs client plugins on React 19 and admits HTTP routes before plugin handlers; 0.7.5 supports both the 0.2.x and 0.3.x lines, and DSH 0.3.x itself requires Node `>=24.22.3`.
+Requires DSH `^0.4.0-rc.1` and Node `^22.19.0 || >=24.0.0` on macOS or Windows. 0.7.6 targets DSH 0.4.x only: it uses the `remote:<namespace>` associated Cordis service keys and no longer supports the 0.2.x or 0.3.x lines (use 0.7.5 there). DSH 0.4.x itself requires Node `^24.22.3 || >=26.13.1`.
 
-需要 DSH `>=0.2.0-rc.2 <0.4.0-0` 与 Node `^22.19.0 || >=24.0.0`，支持 macOS 与 Windows。DSH 0.3.x 的客户端插件运行在 React 19 上，并在插件处理器之前完成 HTTP 路由准入；0.7.5 同时支持 0.2.x 与 0.3.x 两条线，而 DSH 0.3.x 本身要求 Node `>=24.22.3`。
+需要 DSH `^0.4.0-rc.1` 与 Node `^22.19.0 || >=24.0.0`，支持 macOS 与 Windows。0.7.6 只面向 DSH 0.4.x：使用 `remote:<namespace>` 关联服务键，不再兼容 0.2.x 与 0.3.x（请在那两条线上使用 0.7.5）。DSH 0.4.x 本身要求 Node `^24.22.3 || >=26.13.1`。
 
 ```sh
-dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.5
+dsh plugin --profile web add github:Chriszzx/dsh-bookberth#v0.7.6
 ```
 
 DSH installs the plugin directly from GitHub. Restart the profile to open Bookshelf in the sidebar. Append the release tag to install a specific version, such as the pinned version above.
@@ -53,9 +53,9 @@ Releases also provide a `.tgz` and SHA-256 checksum. Install a downloaded packag
 
 也可下载 Release 中的 `.tgz` 和 SHA-256 校验文件，使用 `dsh plugin --profile web add ./dsh-bookberth-X.Y.Z.tgz` 安装下载的包。[版本发布](https://github.com/Chriszzx/dsh-bookberth/releases) · [变更记录](CHANGELOG.md)
 
-Already on v0.7.1 or earlier? See [Upgrade from the old package](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.5/docs/MIGRATION.md) before installing. Do not install the bare npm name `dsh-bookshelf`: it names a different plugin.
+Already on v0.7.1 or earlier? See [Upgrade from the old package](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.6/docs/MIGRATION.md) before installing. Do not install the bare npm name `dsh-bookshelf`: it names a different plugin.
 
-已安装 v0.7.1 或更早版本？请先看[旧版本迁移说明](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.5/docs/MIGRATION.md)。不要用 npm 的裸包名 `dsh-bookshelf` 安装，那是另一个插件。
+已安装 v0.7.1 或更早版本？请先看[旧版本迁移说明](https://github.com/Chriszzx/dsh-bookberth/blob/v0.7.6/docs/MIGRATION.md)。不要用 npm 的裸包名 `dsh-bookshelf` 安装，那是另一个插件。
 
 ## Core Capabilities / 核心功能
 
